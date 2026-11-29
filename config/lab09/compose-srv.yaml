@@ -1,0 +1,16 @@
+# Backend du lab 9, exécuté sur srv-N par Docker Compose.
+#
+# Jaeger reçoit les traces de la gateway en OTLP/HTTP sur TCP/4318 et sert
+# son interface sur TCP/16686. Le navigateur joint l'interface directement
+# sur ce port.
+#
+# Version épinglée : Jaeger 2.23.0.
+name: lab09
+
+services:
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
+      - "4318:4318"
+    restart: unless-stopped

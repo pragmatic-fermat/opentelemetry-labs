@@ -22,3 +22,4 @@ CONVENTIONS.md
 .claude/
 lab_key*
 consigne.md
+__pycache__/

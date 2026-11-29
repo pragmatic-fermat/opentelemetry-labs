@@ -31,8 +31,6 @@ services:
       - ./certs:/certs:ro
     ports:
       - "8888:8888"
-    depends_on:
-      - gateway
     restart: unless-stopped
 
   gateway:
@@ -43,6 +41,4 @@ services:
       - ./certs:/certs:ro
     ports:
       - "8889:8889"
-    depends_on:
-      - agent
     restart: unless-stopped

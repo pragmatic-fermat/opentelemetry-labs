@@ -17,13 +17,13 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
   -subj "/CN=Lab09-CA" 2>/dev/null
 
 # Certificat serveur de la gateway : le nom que l'agent emploie comme
-# endpoint, avec ses variantes DNS, doit figurer dans le SAN.
+# endpoint doit figurer dans le SAN (service compose « gateway »).
 openssl req -newkey rsa:2048 -nodes \
   -keyout certs/server.key -out certs/server.csr \
-  -subj "/CN=otel-gateway" 2>/dev/null
+  -subj "/CN=gateway" 2>/dev/null
 openssl x509 -req -in certs/server.csr -CA certs/ca.crt -CAkey certs/ca.key \
   -CAcreateserial -out certs/server.crt -days 30 \
-  -extfile <(printf "subjectAltName=DNS:otel-gateway.observability.svc.cluster.local,DNS:otel-gateway.observability.svc,DNS:otel-gateway.observability,DNS:otel-gateway,DNS:localhost") 2>/dev/null
+  -extfile <(printf "subjectAltName=DNS:gateway,DNS:localhost,IP:127.0.0.1") 2>/dev/null
 
 # Certificat client de l'agent, vérifié par la gateway en mTLS.
 openssl req -newkey rsa:2048 -nodes \
@@ -33,6 +33,5 @@ openssl x509 -req -in certs/client.csr -CA certs/ca.crt -CAkey certs/ca.key \
   -CAcreateserial -out certs/client.crt -days 30 2>/dev/null
 
 rm -f certs/server.csr certs/client.csr certs/ca.srl
-chmod 644 certs/ca.crt certs/server.crt certs/client.crt
-chmod 600 certs/ca.key certs/server.key certs/client.key
+chmod 644 certs/*.crt certs/*.key
 echo "Certificats écrits dans certs/ (ca, server, client)."

@@ -37,7 +37,7 @@ Prérequis : [lab 1](Lab_01_Socle.md) recommandé. Plusieurs lab d'instrumentati
 
 - Introduit : une méthode de diagnostic sur une application que l'on n'a pas écrite, le croisement des trois signaux, et la rédaction d'un compte rendu d'incident.
 - Suppose vu : la lecture d'une trace et d'un log relié à sa trace. Aucun lab n'est exigé : la Demo embarque sa propre pile de collecte et de backends.
-- Laisse : l'instrumentation, la collecte et la corrélation, déjà traitées ([lab 5](Lab_05_NodeJS_Nginx.md) à [lab 7](Lab_07_Instrumentation_Manuelle.md), [lab 10](Lab_10_Exploitation.md)). Ce lab les utilise, il ne les réexplique pas.
+- Laisse : l'instrumentation et la collecte ([lab 5](Lab_05_NodeJS_Nginx.md) à [lab 7](Lab_07_Instrumentation_Manuelle.md)), et l'exploitation du **collector** ([lab 10](Lab_10_Exploitation.md)). Ce lab croise les trois signaux pour remonter à une cause, il n'enseigne pas la façon de les produire.
 
 ## 1. Déployer la Demo et se repérer
 

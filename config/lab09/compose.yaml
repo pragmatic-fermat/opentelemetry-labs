@@ -1,16 +1,48 @@
-# Backend du lab 9, exécuté sur srv-N par Docker Compose.
+# Chaîne du lab 9, exécutée sur clt-N par Docker Compose.
 #
-# Jaeger reçoit les traces de la gateway en OTLP/HTTP sur TCP/4318 et sert
-# son interface sur TCP/16686. Le navigateur joint l'interface directement
-# sur ce port.
+# Le générateur émet des traces vers l'agent, l'agent relaie vers la gateway,
+# la gateway exporte vers Jaeger sur srv-N (voir ../compose-srv.yaml, à
+# démarrer sur srv-N). La gateway expose ses métriques internes sur TCP/8889,
+# l'agent sur TCP/8888 ; le port gRPC de la gateway (TCP/4317) reste interne
+# au réseau du compose.
 #
-# Version épinglée : Jaeger 2.23.0.
+# Fichiers de configuration : agent/config.yaml et gateway/config.yaml.
+# Certificats de la partie 3 : générés par ./gen-certs.sh dans certs/.
 name: lab09
 
 services:
-  jaeger:
-    image: jaegertracing/jaeger:2.23.0
+  generator:
+    image: python:3.12-slim
+    command: ["python3", "/gen/generator.py"]
+    environment:
+      OTLP_ENDPOINT: "http://agent:4318"
+      RATE: "5"
+    volumes:
+      - ./generator.py:/gen/generator.py:ro
+    depends_on:
+      - agent
+    restart: unless-stopped
+
+  agent:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./agent/config.yaml:/etc/otelcol/config.yaml:ro
+      - ./certs:/certs:ro
     ports:
-      - "16686:16686"
-      - "4318:4318"
+      - "8888:8888"
+    depends_on:
+      - gateway
+    restart: unless-stopped
+
+  gateway:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./gateway/config.yaml:/etc/otelcol/config.yaml:ro
+      - ./certs:/certs:ro
+    ports:
+      - "8889:8889"
+    depends_on:
+      - agent
     restart: unless-stopped

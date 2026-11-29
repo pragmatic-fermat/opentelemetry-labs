@@ -2,7 +2,7 @@
 
 # Objectifs
 
-<sub>1</sub> À la fin du lab, vous saurez :
+À la fin du lab, vous saurez :
 
 - démarrer une application de microservices (deux services Node.js, RabbitMQ, PostgreSQL, Nginx) et suivre un message de bout en bout, sans télémétrie ;
 - auto-instrumenter un service Node.js avec le SDK OpenTelemetry et exporter ses spans en OTLP vers Jaeger ;
@@ -27,13 +27,13 @@
 
 ## Environnement
 
-Ce lab se déroule sur la machine cliente `clt-N`, qui porte les deux services Node.js, la base PostgreSQL, RabbitMQ, Nginx et Jaeger. Toutes les commandes se lancent depuis le terminal web de `clt-N`, dans `/root`.
+<sub>1</sub> Ce lab se déroule sur la machine cliente `clt-N`, qui porte les deux services Node.js, la base PostgreSQL, RabbitMQ, Nginx et Jaeger. Toutes les commandes se lancent depuis le terminal web de `clt-N`, dans `/root`.
 
-<sub>2</sub> Le [lab 1](Lab_01_Socle.md) est conseillé : il présente les **receiver**, **processor** et **exporter** du **collector**, utilisés à la partie 6.
+Le [lab 1](Lab_01_Socle.md) est conseillé : il présente les **receiver**, **processor** et **exporter** du **collector**, utilisés à la partie 6.
 
-L'application est celle de l'architecture de démonstration Microservices March, distribuée par NGINX. Elle n'est pas recopiée dans le dépôt des labs : vous la clonez à des commits précis, indiqués dans la partie 1.
+<sub>2</sub> L'application est celle de l'architecture de démonstration Microservices March, distribuée par NGINX. Elle n'est pas recopiée dans le dépôt des labs : vous la clonez à des commits précis, indiqués dans la partie 1.
 
-<sub>3</sub> Versions utilisées dans ce lab :
+Versions utilisées dans ce lab :
 
 | Composant | Version |
 |---|---|
@@ -52,7 +52,7 @@ L'application est celle de l'architecture de démonstration Microservices March,
 | Nginx (image officielle avec module OTel) | 1.30.7-otel |
 | **collector** OpenTelemetry (partie 6) | 0.165.0 |
 
-Les interfaces web passent par les ports ouverts de `clt-N` : Jaeger sur `http://$CLT_HOST:16686`, l'application sur `http://$CLT_HOST:8080`.
+<sub>3</sub> Les interfaces web passent par les ports ouverts de `clt-N` : Jaeger sur `http://$CLT_HOST:16686`, l'application sur `http://$CLT_HOST:8080`.
 
 > [!NOTE]
 >
@@ -60,7 +60,7 @@ Les interfaces web passent par les ports ouverts de `clt-N` : Jaeger sur `http:/
 
 ## 1. La pile et le parcours d'un message
 
-<sub>4</sub> L'application se compose de deux services Node.js qui communiquent par RabbitMQ, de deux bases PostgreSQL et d'un proxy Nginx. Le schéma suivant montre les composants sur `clt-N` et le trajet d'un message :
+L'application se compose de deux services Node.js qui communiquent par RabbitMQ, de deux bases PostgreSQL et d'un proxy Nginx. Le schéma suivant montre les composants sur `clt-N` et le trajet d'un message :
 
 ```mermaid
 ---
@@ -78,16 +78,16 @@ flowchart LR
   NG -.->|OTLP/gRPC| JA
 ```
 
-Chaque composant ne produit pas ses spans de la même façon, et le lab le montre progressivement :
+<sub>4</sub> Chaque composant ne produit pas ses spans de la même façon, et le lab le montre progressivement :
 
 - **Nginx** embarque le module `ngx_otel_module` : c'est lui qui crée le span racine de la trace ([partie 5](#5-nginx-devant-lapplication)) ;
 - **messenger** et **notifier** produisent leurs spans par le SDK Node.js et l'auto-instrumentation : HTTP, Express, PostgreSQL, et `publish` / `chat_queue process` pour RabbitMQ ([parties 2](#2-auto-instrumenter-messenger) à [4](#4-instrumenter-notifier)) ;
 - **RabbitMQ** ne produit aucun span : il transporte les messages et les en-têtes qui contiennent le contexte ([partie 4](#4-instrumenter-notifier)) ;
 - **Jaeger** reçoit tout en OTLP, directement, ou en passant par un **collector** qui masque les données sensibles ([partie 6](#6-données-applicatives-et-masquage)).
 
-<sub>5</sub> Le message suit ces étapes : une requête HTTP arrive sur `messenger`, qui joue le rôle de producteur (publisher), écrit dans sa base puis publie un événement dans RabbitMQ, le courtier de messages (broker) ; `notifier`, le consommateur (subscriber), lit l'événement dans la file (queue), écrit dans sa propre base et simule l'envoi d'un SMS. Sans télémétrie, il faut lire les logs de deux processus dans deux terminaux.
+Le message suit ces étapes : une requête HTTP arrive sur `messenger`, qui joue le rôle de producteur (publisher), écrit dans sa base puis publie un événement dans RabbitMQ, le courtier de messages (broker) ; `notifier`, le consommateur (subscriber), lit l'événement dans la file (queue), écrit dans sa propre base et simule l'envoi d'un SMS. Sans télémétrie, il faut lire les logs de deux processus dans deux terminaux.
 
-Installez d'abord Node.js, avec le gestionnaire de versions `asdf`, comme pour l'application d'origine : la machine ne fournit pas de Node.js, et il faut une version récente pour l'auto-instrumentation actuelle. Le paquet distribué par Ubuntu est trop ancien.
+<sub>5</sub> Installez d'abord Node.js, avec le gestionnaire de versions `asdf`, comme pour l'application d'origine : la machine ne fournit pas de Node.js, et il faut une version récente pour l'auto-instrumentation actuelle. Le paquet distribué par Ubuntu est trop ancien.
 
 ```bash
 git clone https://github.com/asdf-vm/asdf.git /root/.asdf --branch v0.15.0
@@ -101,7 +101,7 @@ asdf global nodejs 22.23.5
 >
 > La branche `v0.15.0` est la dernière version écrite en Bash. La branche `v0.16.x` réécrit `asdf` en Go, mais le dépôt y conserve les anciens fichiers Shell ainsi qu'un binaire obsolète : chaque appel à `node` ou `npm` affiche alors un avertissement de migration de vingt lignes, qui noie les sorties du lab. `v0.15.0` reste silencieuse et fournit exactement les mêmes commandes.
 
-<sub>6</sub> `asdf` télécharge la version demandée et la rend disponible par des raccourcis (`shims`) placés en tête du `PATH`. Rendez ce `PATH` permanent, pour que les terminaux suivants, et les commandes lancées par les outils, retrouvent Node.js :
+`asdf` télécharge la version demandée et la rend disponible par des raccourcis (`shims`) placés en tête du `PATH`. Rendez ce `PATH` permanent, pour que les terminaux suivants, et les commandes lancées par les outils, retrouvent Node.js :
 
 ```bash
 echo '. /root/.asdf/asdf.sh' >> /root/.bashrc
@@ -110,7 +110,7 @@ cat > /etc/profile.d/asdf.sh <<'EOF'
 EOF
 ```
 
-Vérifiez dans un nouveau terminal, puis contrôlez les versions :
+<sub>6</sub> Vérifiez dans un nouveau terminal, puis contrôlez les versions :
 
 ```bash
 which node
@@ -134,7 +134,7 @@ nodejs 22.23.5
 >
 > Pourquoi Node.js 22 plutôt qu'une version plus récente ? Le plancher vient de l'auto-instrumentation, pas de l'application. Les paquets OpenTelemetry actuels exigent Node.js 22.15 ou plus : les versions 18 et 20 ne sont plus prises en charge, et l'injection des bibliothèques n'y est plus garantie. Les versions 22 et 24 sont des versions LTS et conviennent. En revanche les versions impaires (23, 25) ne sont pas LTS, et l'injection, qui s'appuie sur des mécanismes internes de Node (`require-in-the-middle`, `import-in-the-middle`, `diagnostics_channel`), y est prise en charge avec du retard. Une version 22 LTS est donc le choix sûr pour un environnement pédagogique.
 
-<sub>7</sub> Clonez les trois dépôts, chacun à un commit précis :
+Clonez les trois dépôts, chacun à un commit précis :
 
 ```bash
 mkdir -p ~/lab05
@@ -147,7 +147,7 @@ git -C notifier checkout 0c27d64993be
 git -C platform checkout 56aa89e35eff
 ```
 
-Chaque dépôt contient un fichier `.tool-versions` qui demande Node.js 19.3.0. `asdf` lit ce fichier en priorité sur la version globale, et refuse alors de fournir `node`. Fixez la version dans chaque application, ce qui écrit un `.tool-versions` local qui l'emporte :
+<sub>7</sub> Chaque dépôt contient un fichier `.tool-versions` qui demande Node.js 19.3.0. `asdf` lit ce fichier en priorité sur la version globale, et refuse alors de fournir `node`. Fixez la version dans chaque application, ce qui écrit un `.tool-versions` local qui l'emporte :
 
 ```bash
 cd ~/lab05/messenger/app && asdf local nodejs 22.23.5
@@ -163,7 +163,7 @@ v22.23.5
 >
 > Ce lab utilise le port `TCP/8080` de `clt-N`. Si un cluster KinD d'un lab précédent tourne encore, il occupe ce port : contrôlez avec `kind get clusters` et supprimez-le avec `kind delete cluster --name cluster`. Le cleanup du [lab 3](Lab_03_Kubernetes.md) le fait déjà, mais un cluster laissé de côté bloquerait le démarrage du proxy.
 
-<sub>8</sub> Écrivez le fichier Compose qui démarre l'infrastructure et le proxy. Il reprend celui du dépôt `platform`, avec deux différences : les services Node.js n'y figurent pas, vous les lancerez vous-mêmes dans des terminaux, et Jaeger est la version 2.
+Écrivez le fichier Compose qui démarre l'infrastructure et le proxy. Il reprend celui du dépôt `platform`, avec deux différences : les services Node.js n'y figurent pas, vous les lancerez vous-mêmes dans des terminaux, et Jaeger est la version 2.
 
 ```bash
 cd ~/lab05
@@ -250,7 +250,7 @@ docker compose -f compose.yaml up -d --build
 >
 > La pile démarre son propre Jaeger, neuf, et ne réutilise rien d'un lab précédent. Si un conteneur d'un lab antérieur tourne encore et occupe `TCP/4317` ou `TCP/4318`, le démarrage échoue sur `port is already allocated` : listez les conteneurs avec `docker ps`, puis arrêtez la pile concernée avec `docker compose down` depuis son dossier.
 
-Contrôlez l'état des conteneurs :
+<sub>8</sub> Contrôlez l'état des conteneurs :
 
 ```bash
 docker compose -f compose.yaml ps --format 'table {{.Name}}\t{{.Status}}'
@@ -265,7 +265,7 @@ notifier-db      Up
 rabbitmq         Up
 ```
 
-<sub>9</sub> Installez les dépendances des deux applications, et mettez à jour `amqplib` vers `0.10.9` :
+Installez les dépendances des deux applications, et mettez à jour `amqplib` vers `0.10.9` :
 
 ```bash
 cd ~/lab05/messenger/app && npm install && npm install --save-exact amqplib@0.10.9
@@ -276,14 +276,14 @@ cd ~/lab05/notifier/app && npm install && npm install --save-exact amqplib@0.10.
 >
 > RabbitMQ 4 impose une taille minimale de trame AMQP (`frame_max`) de 8192 octets, alors que la version `0.10.3` de `amqplib` épinglée dans les dépôts de 2023 négociait 4096 octets et provoquait une fermeture immédiate de la connexion. Le passage à `0.10.9` corrige ce point tout en restant compatible avec l'auto-instrumentation.
 
-Initialisez les deux bases. Chaque service crée sa base, son schéma et un jeu de données de démonstration :
+<sub>9</sub> Initialisez les deux bases. Chaque service crée sa base, son schéma et un jeu de données de démonstration :
 
 ```bash
 cd ~/lab05/messenger/app && npm run refresh-db
 cd ~/lab05/notifier/app && npm run refresh-db
 ```
 
-<sub>10</sub> Lancez le notifier dans un premier terminal, dans `~/lab05/notifier/app` :
+Lancez le notifier dans un premier terminal, dans `~/lab05/notifier/app` :
 
 ```bash
 cd ~/lab05/notifier/app
@@ -294,7 +294,7 @@ node index.mjs
 listening on port 5000
 ```
 
-Lancez le messenger dans un second terminal, dans `~/lab05/messenger/app` :
+<sub>10</sub> Lancez le messenger dans un second terminal, dans `~/lab05/messenger/app` :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -305,7 +305,7 @@ node index.mjs
 messenger_service listening on port 4000
 ```
 
-<sub>11</sub> Depuis un troisième terminal, créez une conversation et envoyez un message :
+Depuis un troisième terminal, créez une conversation et envoyez un message :
 
 ```bash
 curl -s -X POST -H 'Content-Type: application/json' \
@@ -323,20 +323,20 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
   http://localhost:8080/conversations/1/messages
 ```
 
-Le message est créé et renvoyé :
+<sub>11</sub> Le message est créé et renvoyé :
 
 ```json
 {"message":{"id":"1","content":"This is the first message","index":1,"user_id":1,"username":"James Blanderphone","conversation_id":1,"inserted_at":"2026-11-21T07:09:32.000Z"}}
 ```
 
-<sub>12</sub> Dans le terminal du notifier, l'événement est arrivé :
+Dans le terminal du notifier, l'événement est arrivé :
 
 ```text
 Received new_message:  {"type":"new_message","channel_id":1,"user_id":1,"index":1,"participant_ids":[1,2]}
 Sending notification of new message via sms to 12027621401
 ```
 
-Vous avez donc un parcours complet, mais réparti entre des logs. Aucune trace n'existe encore.
+<sub>12</sub> Vous avez donc un parcours complet, mais réparti entre des logs. Aucune trace n'existe encore.
 
 > [!NOTE]
 >
@@ -344,7 +344,7 @@ Vous avez donc un parcours complet, mais réparti entre des logs. Aucune trace n
 
 ## 2. Auto-instrumenter messenger
 
-<sub>13</sub> Arrêtez le messenger dans son terminal (Ctrl+C), puis installez les paquets d'instrumentation à version exacte :
+Arrêtez le messenger dans son terminal (Ctrl+C), puis installez les paquets d'instrumentation à version exacte :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -355,7 +355,7 @@ npm install --save-exact \
   @opentelemetry/resources@3.1.1
 ```
 
-Le fichier `tracing.mjs` crée un SDK, lui donne l'exporteur OTLP et la liste des instrumentations automatiques. Il se charge avant l'application, avec l'option `--import` de Node.js.
+<sub>13</sub> Le fichier `tracing.mjs` crée un SDK, lui donne l'exporteur OTLP et la liste des instrumentations automatiques. Il se charge avant l'application, avec l'option `--import` de Node.js.
 
 ```bash
 cat > tracing.mjs <<'EOF'
@@ -378,13 +378,13 @@ sdk.start();
 EOF
 ```
 
-<sub>14</sub> Relancez le messenger avec le fichier d'instrumentation :
+Relancez le messenger avec le fichier d'instrumentation :
 
 ```bash
 node --import ./tracing.mjs index.mjs
 ```
 
-Rejouez une requête, puis regardez Jaeger dans votre navigateur, sur `http://$CLT_HOST:16686` : le service `messenger` apparaît, avec une trace par requête HTTP.
+<sub>14</sub> Rejouez une requête, puis regardez Jaeger dans votre navigateur, sur `http://$CLT_HOST:16686` : le service `messenger` apparaît, avec une trace par requête HTTP.
 
 ![Traces du service messenger dans Jaeger](img/lab05-jaeger-messenger.png)
 
@@ -398,9 +398,9 @@ Rejouez une requête, puis regardez Jaeger dans votre navigateur, sur `http://$C
 
 ## 3. Nommer le service et lire le waterfall
 
-<sub>15</sub> Le nom du service vient de la ressource. Sans elle, Jaeger affiche `unknown_service:node`, ce qui rend la lecture impossible.
+Le nom du service vient de la ressource. Sans elle, Jaeger affiche `unknown_service:node`, ce qui rend la lecture impossible.
 
-Modifiez la ressource pour y ajouter l'environnement et le numéro de participant, et gardez la même structure que dans les autres lab :
+<sub>15</sub> Modifiez la ressource pour y ajouter l'environnement et le numéro de participant, et gardez la même structure que dans les autres lab :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -426,13 +426,13 @@ sdk.start();
 EOF
 ```
 
-<sub>16</sub> Relancez le messenger :
+Relancez le messenger :
 
 ```bash
 node --import ./tracing.mjs index.mjs
 ```
 
-Envoyez un message, puis ouvrez sa trace dans Jaeger et dépliez-la. Vous voyez les spans produits par les bibliothèques : le span serveur de la requête HTTP entrante, des spans internes d'Express, un span client vers PostgreSQL, et le span de publication dans RabbitMQ.
+<sub>16</sub> Envoyez un message, puis ouvrez sa trace dans Jaeger et dépliez-la. Vous voyez les spans produits par les bibliothèques : le span serveur de la requête HTTP entrante, des spans internes d'Express, un span client vers PostgreSQL, et le span de publication dans RabbitMQ.
 
 ```bash
 curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
@@ -440,7 +440,7 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
   http://localhost:8080/conversations/1/messages
 ```
 
-<sub>17</sub> Dans la trace dépliée, les spans portent des noms parlants : `middleware - query`, `middleware - corsMiddleware`, `middleware - jsonParser` pour Express, `router - /conversations` pour la route, `pg-pool.connect`, `pg.query:SELECT messenger_dev` pour le client PostgreSQL, et `publish <default>` pour RabbitMQ. La hiérarchie (indentation) montre quel span a appelé lequel.
+Dans la trace dépliée, les spans portent des noms parlants : `middleware - query`, `middleware - corsMiddleware`, `middleware - jsonParser` pour Express, `router - /conversations` pour la route, `pg-pool.connect`, `pg.query:SELECT messenger_dev` pour le client PostgreSQL, et `publish <default>` pour RabbitMQ. La hiérarchie (indentation) montre quel span a appelé lequel.
 
 > [!NOTE]
 >
@@ -450,9 +450,9 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
 >
 > `LAB_ID` est une variable d'environnement de la machine, définie par le terminal web. Contrôlez avec `echo $LAB_ID` : sa valeur apparaît dans les attributs de la ressource, ce qui permet de trier les traces d'un participant parmi celles des autres.
 
-Les spans d'Express, comme `router - /conversations` et `middleware - query`, portent les attributs `express.name` et `express.type`.
+<sub>17</sub> Les spans d'Express, comme `router - /conversations` et `middleware - query`, portent les attributs `express.name` et `express.type`.
 
-<sub>18</sub> Les conventions sémantiques HTTP (`http.request.method`, `http.response.status_code`, `url.path`, `http.route`) se trouvent sur le span serveur de la requête, celui dont le nom reprend la méthode et la route, par exemple `POST /conversations/:conversationId/messages`. Ce sont les noms des conventions sémantiques stables d'OpenTelemetry. Les parcs instrumentés avec des versions plus anciennes, et parfois une instrumentation écrite à la main, portent encore les noms précédents (`http.method`, `http.status_code`, `http.target`) : c'est la raison pour laquelle une recherche sur `http.method` peut ne rien renvoyer alors que la donnée existe. [Le lab 7](Lab_07_Instrumentation_Manuelle.md) vous fera écrire ces attributs à la main, avec les noms actuels.
+Les conventions sémantiques HTTP (`http.request.method`, `http.response.status_code`, `url.path`, `http.route`) se trouvent sur le span serveur de la requête, celui dont le nom reprend la méthode et la route, par exemple `POST /conversations/:conversationId/messages`. Ce sont les noms des conventions sémantiques stables d'OpenTelemetry. Les parcs instrumentés avec des versions plus anciennes, et parfois une instrumentation écrite à la main, portent encore les noms précédents (`http.method`, `http.status_code`, `http.target`) : c'est la raison pour laquelle une recherche sur `http.method` peut ne rien renvoyer alors que la donnée existe. [Le lab 7](Lab_07_Instrumentation_Manuelle.md) vous fera écrire ces attributs à la main, avec les noms actuels.
 
 > [!NOTE]
 >
@@ -460,9 +460,9 @@ Les spans d'Express, comme `router - /conversations` et `middleware - query`, po
 
 ## 4. Instrumenter notifier
 
-Le notifier consomme RabbitMQ : il n'a pas de requête HTTP entrante. Ses spans ne naissent donc pas d'un span serveur HTTP, mais du consommateur de la file : ils se rattacheront à la trace d'origine si le contexte a été propagé dans les en-têtes du message, ce que le bundle d'auto-instrumentation fait ici.
+<sub>18</sub> Le notifier consomme RabbitMQ : il n'a pas de requête HTTP entrante. Ses spans ne naissent donc pas d'un span serveur HTTP, mais du consommateur de la file : ils se rattacheront à la trace d'origine si le contexte a été propagé dans les en-têtes du message, ce que le bundle d'auto-instrumentation fait ici.
 
-<sub>19</sub> Arrêtez le notifier (Ctrl+C), puis installez les mêmes paquets :
+Arrêtez le notifier (Ctrl+C), puis installez les mêmes paquets :
 
 ```bash
 cd ~/lab05/notifier/app
@@ -473,7 +473,7 @@ npm install --save-exact \
   @opentelemetry/resources@3.1.1
 ```
 
-Créez son fichier d'instrumentation, avec son propre nom de service :
+<sub>19</sub> Créez son fichier d'instrumentation, avec son propre nom de service :
 
 ```bash
 cat > tracing.mjs <<'EOF'
@@ -498,13 +498,13 @@ sdk.start();
 EOF
 ```
 
-<sub>20</sub> Relancez le notifier :
+Relancez le notifier :
 
 ```bash
 node --import ./tracing.mjs index.mjs
 ```
 
-Envoyez un nouveau message, puis observez Jaeger : le service `notifier` apparaît, et ses spans **dans la même trace** que ceux du messenger. La trace unique traverse les deux services : le span `publish <default>` du messenger, puis le span `chat_queue process` du notifier, suivi de ses requêtes PostgreSQL.
+<sub>20</sub> Envoyez un nouveau message, puis observez Jaeger : le service `notifier` apparaît, et ses spans **dans la même trace** que ceux du messenger. La trace unique traverse les deux services : le span `publish <default>` du messenger, puis le span `chat_queue process` du notifier, suivi de ses requêtes PostgreSQL.
 
 ```bash
 curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
@@ -514,7 +514,7 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
 
 ![Waterfall d'une trace unique traversant messenger, RabbitMQ et notifier dans Jaeger](img/lab05-jaeger-trace-waterfall.png)
 
-<sub>21</sub> Vous pouvez vérifier ce lien sans passer par l'interface, en regroupant les spans par `traceId` et en listant les services présents dans chaque trace :
+Vous pouvez vérifier ce lien sans passer par l'interface, en regroupant les spans par `traceId` et en listant les services présents dans chaque trace :
 
 ```bash
 MIN=$(date -u -d '5 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -525,14 +525,14 @@ curl -s "http://localhost:16686/api/v3/traces?query.service_name=notifier&query.
   | sort -u
 ```
 
-On obtient un identifiant de trace porté par les deux services :
+<sub>21</sub> On obtient un identifiant de trace porté par les deux services :
 
 ```text
 f4065dd830a247fc messenger
 f4065dd830a247fc notifier
 ```
 
-<sub>22</sub> Les identifiants des traces du seul notifier apparaissent avec un seul service. La ligne commune est celle qui prouve la propagation : le même identifiant se retrouve chez le producteur et chez le consommateur.
+Les identifiants des traces du seul notifier apparaissent avec un seul service. La ligne commune est celle qui prouve la propagation : le même identifiant se retrouve chez le producteur et chez le consommateur.
 
 > [!NOTE]
 >
@@ -546,9 +546,9 @@ f4065dd830a247fc notifier
 
 ## 5. Nginx devant l'application
 
-Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` embarque directement le module OpenTelemetry natif (`ngx_otel_module.so`) : il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
+<sub>22</sub> Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` embarque directement le module OpenTelemetry natif (`ngx_otel_module.so`) : il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
 
-<sub>23</sub> Remplacez le `Dockerfile` du proxy pour utiliser cette image et charger le module :
+Remplacez le `Dockerfile` du proxy pour utiliser cette image et charger le module :
 
 ```bash
 cd ~/lab05/platform/ingress
@@ -566,7 +566,7 @@ EXPOSE 80
 EOF
 ```
 
-Écrivez la configuration du module. L'exporteur OTLP pointe vers Jaeger par son nom de conteneur sur le réseau Compose, et `otel_trace_context propagate` transmet le contexte de trace au messenger :
+<sub>23</sub> Écrivez la configuration du module. L'exporteur OTLP pointe vers Jaeger par son nom de conteneur sur le réseau Compose, et `otel_trace_context propagate` transmet le contexte de trace au messenger :
 
 ```bash
 cd ~/lab05/platform/ingress
@@ -580,7 +580,7 @@ otel_trace_context propagate;
 EOF
 ```
 
-<sub>24</sub> Reconstruisez et relancez le proxy, puis envoyez un message :
+Reconstruisez et relancez le proxy, puis envoyez un message :
 
 ```bash
 cd ~/lab05
@@ -590,7 +590,7 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
   http://localhost:8080/conversations/1/messages
 ```
 
-Dans Jaeger, un nouveau service `messenger-lb` apparaît. Ouvrez la trace : le span de Nginx est la racine (en bleu), les spans du messenger s'y rattachent (en orange), puis ceux du notifier à travers RabbitMQ (en violet). La trace complète traverse désormais les trois services.
+<sub>24</sub> Dans Jaeger, un nouveau service `messenger-lb` apparaît. Ouvrez la trace : le span de Nginx est la racine (en bleu), les spans du messenger s'y rattachent (en orange), puis ceux du notifier à travers RabbitMQ (en violet). La trace complète traverse désormais les trois services.
 
 ```bash
 curl -s http://localhost:16686/api/v3/services | jq -c '.services'
@@ -602,7 +602,7 @@ curl -s "http://localhost:16686/api/v3/traces?query.service_name=messenger-lb&qu
   | sort -u
 ```
 
-<sub>25</sub> La liste des services contient bien `messenger-lb`, et la trace de Nginx porte les trois services :
+La liste des services contient bien `messenger-lb`, et la trace de Nginx porte les trois services :
 
 ```text
 aa741ae4cca08afe messenger
@@ -618,9 +618,9 @@ aa741ae4cca08afe notifier
 
 ## 6. Données applicatives et masquage
 
-Les développeurs demandent à voir le contenu des messages dans les traces. C'est une mauvaise idée sur des données réelles, mais l'exercice est instructif : vous allez l'ajouter, constater le résultat, puis le masquer proprement.
+<sub>25</sub> Les développeurs demandent à voir le contenu des messages dans les traces. C'est une mauvaise idée sur des données réelles, mais l'exercice est instructif : vous allez l'ajouter, constater le résultat, puis le masquer proprement.
 
-<sub>26</sub> Créez un petit module qui ajoute un événement au span courant, avec le corps de la requête :
+Créez un petit module qui ajoute un événement au span courant, avec le corps de la requête :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -638,7 +638,7 @@ export function logRequestBody(req) {
 EOF
 ```
 
-Branchez-le sur l'application juste après `express.json()`, par un middleware qui s'exécute sur toutes les requêtes une fois le corps JSON analysé :
+<sub>26</sub> Branchez-le sur l'application juste après `express.json()`, par un middleware qui s'exécute sur toutes les requêtes une fois le corps JSON analysé :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -652,7 +652,7 @@ grep -n "logRequestBody" index.mjs
 19:app.use((req, _res, next) => { logRequestBody(req); next(); });
 ```
 
-<sub>27</sub> Arrêtez le messenger s'il tourne, relancez-le avec l'instrumentation, et envoyez un message qui contient une donnée personnelle :
+Arrêtez le messenger s'il tourne, relancez-le avec l'instrumentation, et envoyez un message qui contient une donnée personnelle :
 
 ```bash
 node --import ./tracing.mjs index.mjs
@@ -664,13 +664,13 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
   http://localhost:8080/conversations/1/messages
 ```
 
-Dans Jaeger, ouvrez la dernière trace puis cliquez sur le span `middleware - <anonymous>` et dépliez la section **Events (1)** : l'événement `request.body` contient le numéro en clair :
+<sub>27</sub> Dans Jaeger, ouvrez la dernière trace puis cliquez sur le span `middleware - <anonymous>` et dépliez la section **Events (1)** : l'événement `request.body` contient le numéro en clair :
 
 ```json
 {"content":"Appelez-moi au 0612345678"}
 ```
 
-<sub>28</sub> Le masquage ne se fait pas dans le code applicatif, mais dans le **collector** : les applications envoient la donnée brute, et la politique de rétention s'applique au point de passage. Écrivez d'abord sa configuration, un **collector** qui reçoit en OTLP sur `TCP/4319`, masque, puis transmet à Jaeger :
+Le masquage ne se fait pas dans le code applicatif, mais dans le **collector** : les applications envoient la donnée brute, et la politique de rétention s'applique au point de passage. Écrivez d'abord sa configuration, un **collector** qui reçoit en OTLP sur `TCP/4319`, masque, puis transmet à Jaeger :
 
 ```bash
 cd ~/lab05
@@ -711,7 +711,7 @@ sleep 5
 docker logs otelcol --tail 3
 ```
 
-Faites pointer le messenger vers le **collector** au lieu de Jaeger, puis rejouez la requête :
+<sub>28</sub> Faites pointer le messenger vers le **collector** au lieu de Jaeger, puis rejouez la requête :
 
 ```bash
 cd ~/lab05/messenger/app
@@ -726,13 +726,13 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
   http://localhost:8080/conversations/1/messages
 ```
 
-<sub>29</sub> Dans Jaeger, sur le span `middleware - <anonymous>` de la nouvelle trace, l'événement `request.body` affiche désormais :
+Dans Jaeger, sur le span `middleware - <anonymous>` de la nouvelle trace, l'événement `request.body` affiche désormais :
 
 ```json
 {"content":"Appelez-moi au [numero masque]"}
 ```
 
-Vous pouvez aussi vérifier les deux événements (avant et après masquage) directement depuis le terminal via l'API v3 de Jaeger :
+<sub>29</sub> Vous pouvez aussi vérifier les deux événements (avant et après masquage) directement depuis le terminal via l'API v3 de Jaeger :
 
 ```bash
 MIN=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -752,7 +752,7 @@ curl -s "http://localhost:16686/api/v3/traces?query.service_name=messenger&query
 
 ## Cleanup
 
-<sub>30</sub> Arrêtez les deux services Node.js (Ctrl+C dans leurs terminaux), puis supprimez les conteneurs, les volumes et le **collector** :
+Arrêtez les deux services Node.js (Ctrl+C dans leurs terminaux), puis supprimez les conteneurs, les volumes et le **collector** :
 
 ```bash
 docker rm -f otelcol 2>/dev/null
@@ -761,9 +761,9 @@ docker compose -f compose.yaml down -v
 docker ps --format '{{.Names}}' | grep -E 'ingress|jaeger|rabbitmq|messenger-db|notifier-db|otelcol' || echo "aucun conteneur du lab 5"
 ```
 
-La seconde commande supprime aussi les volumes des deux bases PostgreSQL : les données créées pendant le lab ne survivent pas au lab. La dernière commande confirme qu'il ne reste aucun conteneur du [lab 5](Lab_05_NodeJS_Nginx.md).
+<sub>30</sub> La seconde commande supprime aussi les volumes des deux bases PostgreSQL : les données créées pendant le lab ne survivent pas au lab. La dernière commande confirme qu'il ne reste aucun conteneur du [lab 5](Lab_05_NodeJS_Nginx.md).
 
-<sub>31</sub> Le dossier `~/lab05` peut être conservé si vous voulez rejouer le lab : les dépôts clonés et les fichiers `tracing.mjs` et `request-logger.mjs` évitent de tout réinstaller. Les autres labs ne le réutilisent pas.
+Le dossier `~/lab05` peut être conservé si vous voulez rejouer le lab : les dépôts clonés et les fichiers `tracing.mjs` et `request-logger.mjs` évitent de tout réinstaller. Les autres labs ne le réutilisent pas.
 
 > [!NOTE]
 >
@@ -779,7 +779,7 @@ grep -n "4318/v1/traces" tracing.mjs
 
 ## Extra
 
-À vous de jouer, si le temps le permet.
+<sub>31</sub> À vous de jouer, si le temps le permet.
 
 - Remplacez les valeurs écrites en dur dans `tracing.mjs` par les variables d'environnement standard (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_RESOURCE_ATTRIBUTES`) et comparez les deux approches : configuration par le code ou par l'environnement, laquelle est plus adaptée à un déploiement conteneurisé ?
 - Ajoutez un attribut `messaging.system` et `messaging.destination.name` sur l'événement publié dans RabbitMQ, puis vérifiez qu'il apparaît dans Jaeger.

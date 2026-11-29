@@ -7,6 +7,11 @@ en indice par défaut (`<sub>N</sub>`). Un paragraphe sur deux est numéroté
 (`--step 2`, la valeur par défaut), pour alléger la lecture tout en gardant des
 points de repère réguliers.
 
+La numérotation commence au titre de niveau 1 `# Détail` (ou `# Détails`) : les
+blocs `# Objectifs` et `# Contenu` des labs ne portent donc aucun numéro. Un
+fichier sans ce titre, comme une fiche de solution, est numéroté depuis son
+début. L'option `--start` remplace le titre cherché.
+
 ```bash
 # Renuméroter un ou plusieurs fichiers sur place
 ./tools/number-paragraphs.py Lab_04_Ansible_Jinja2.md
@@ -17,6 +22,9 @@ points de repère réguliers.
 
 # Numéroter tous les paragraphes, un par un
 ./tools/number-paragraphs.py --step 1 Lab_04_Ansible_Jinja2.md
+
+# Changer le titre où commence la numérotation (ici la fiche de solution)
+./tools/number-paragraphs.py --start "## Solution" solutions/sol-4-2.md
 
 # Passer les numéros en exposant au lieu de l'indice
 ./tools/number-paragraphs.py --style sup Lab_04_Ansible_Jinja2.md

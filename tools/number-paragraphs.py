@@ -6,6 +6,11 @@ Chaque paragraphe de corps reçoit un numéro discret, en indice par défaut
 permet de se repérer dans un texte long et de renvoyer à un paragraphe précis
 (« voir § 12 »).
 
+La numérotation commence au titre de niveau 1 ``# Détail`` (ou ``# Détails``)
+quand le fichier en possède un : les blocs ``# Objectifs`` et ``# Contenu`` ne
+sont donc pas numérotés. Un fichier sans ce titre, comme une fiche de solution,
+est numéroté depuis son début. Le titre peut être changé avec ``--start``.
+
 Le script est idempotent : il retire d'abord les numéros existants, puis
 renumérote, ce qui permet de le relancer après chaque ajout ou retrait de
 paragraphe.
@@ -45,6 +50,8 @@ HORIZONTAL_RULE_RE = re.compile(r"^(-{3,}|\*{3,}|_{3,})$")
 # Puce de liste ou item numéroté : un marqueur suivi d'une espace.
 LIST_ITEM_RE = re.compile(r"^([-*+]|\d+[.)])\s")
 FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+# Titre de niveau 1 où commence la numérotation dans un lab.
+START_HEADING_RE = re.compile(r"^#\s+Détails?\s*$")
 
 
 def is_prose_line(line: str) -> bool:
@@ -70,11 +77,30 @@ def strip_markers(line: str) -> str:
 
 
 def number_text(
-    text: str, anchors: bool = False, style: str = "sub", step: int = 2
+    text: str,
+    anchors: bool = False,
+    style: str = "sub",
+    step: int = 2,
+    start_heading: str | None = None,
 ) -> tuple[str, int]:
     """Renumérote le texte et renvoie le résultat avec le nombre de paragraphes numérotés."""
     had_trailing_newline = text.endswith("\n")
     lines = [strip_markers(line) for line in text.splitlines()]
+
+    # Sans titre de départ explicite, on cherche « # Détail » ou « # Détails ».
+    # S'il est absent, la numérotation commence au début du fichier.
+    start_index = 0
+    if start_heading is None:
+        for index, line in enumerate(lines):
+            if START_HEADING_RE.match(line):
+                start_index = index
+                break
+    else:
+        wanted = start_heading.strip()
+        for index, line in enumerate(lines):
+            if line.strip() == wanted:
+                start_index = index
+                break
 
     out: list[str] = []
     in_fence = False
@@ -101,7 +127,7 @@ def number_text(
             continue
 
         previous_is_blank = index == 0 or not lines[index - 1].strip()
-        if previous_is_blank and is_prose_line(line):
+        if previous_is_blank and is_prose_line(line) and index >= start_index:
             paragraph_index += 1
             if (paragraph_index - 1) % step == 0:
                 count += 1
@@ -134,6 +160,11 @@ def main(argv: list[str]) -> int:
         help="numérote un paragraphe sur N (défaut : 2, donc un sur deux)",
     )
     parser.add_argument(
+        "--start",
+        default=None,
+        help="titre de section où commence la numérotation (défaut : # Détail ou # Détails, sinon le début du fichier)",
+    )
+    parser.add_argument(
         "--style",
         choices=("sup", "sub"),
         default="sub",
@@ -161,7 +192,11 @@ def main(argv: list[str]) -> int:
             return 2
 
         updated, count = number_text(
-            original, anchors=args.anchors, style=args.style, step=args.step
+            original,
+            anchors=args.anchors,
+            style=args.style,
+            step=args.step,
+            start_heading=args.start,
         )
         total_paragraphs += count
 

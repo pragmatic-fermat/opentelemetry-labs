@@ -29,15 +29,15 @@ Statut : objectifs, contenu et concepts rédigés. Les commandes et les résulta
 
 <sub>1</sub> Machine(s) : `clt-N` (Docker Compose) ou `k8s-N` (Helm), à confirmer à la rédaction.
 
-Prérequis : [lab 1](Lab_01_Socle.md) recommandé. Plusieurs lab d'instrumentation sont utiles mais non obligatoires.
+Prérequis : [lab 1](Lab_01_Socle.md) recommandé. Plusieurs labs d'instrumentation sont utiles mais non obligatoires.
 
 <sub>2</sub> Versions : à vérifier dans les registres et à dater au moment de la rédaction détaillée.
 
 ## Ce que ce lab introduit, suppose et laisse
 
-- Introduit : une méthode de diagnostic sur une application que l'on n'a pas écrite, le croisement des trois signaux, et la rédaction d'un compte rendu d'incident.
+- Introduit : une méthode de diagnostic sur une application que l'on n'a pas écrite, le croisement des trois signaux (exemplars des métriques vers les traces, `trace_id` et `span_id` entre traces et logs), et la rédaction d'un compte rendu d'incident.
 - Suppose vu : la lecture d'une trace et d'un log relié à sa trace. Aucun lab n'est exigé : la Demo embarque sa propre pile de collecte et de backends.
-- Laisse : l'instrumentation, la collecte et la corrélation, déjà traitées ([lab 5](Lab_05_NodeJS_Nginx.md) à [lab 7](Lab_07_Instrumentation_Manuelle.md), [lab 10](Lab_10_Exploitation.md)). Ce lab les utilise, il ne les réexplique pas.
+- Laisse : la collecte ([lab 1](Lab_01_Socle.md), [lab 3](Lab_03_Kubernetes.md), [lab 4](Lab_04_Ansible_Jinja2.md)), l'instrumentation ([lab 5](Lab_05_NodeJS_Nginx.md) à [lab 7](Lab_07_Instrumentation_Manuelle.md)), et l'exploitation du **collector** ([lab 10](Lab_10_Exploitation.md)). Ce lab croise les trois signaux pour remonter à une cause, il n'enseigne pas la façon de les produire.
 
 ## 1. Déployer la Demo et se repérer
 
@@ -49,7 +49,7 @@ Hors périmètre : modifier la Demo, son image ou son instrumentation.
 
 ## 2. Premier incident : une panne franche
 
-<sub>4</sub> Concepts : symptôme, hypothèse, preuve ; le chemin d'une erreur visible côté utilisateur vers le service fautif ; le rôle des logs reliés à la trace pour nommer la cause.
+<sub>4</sub> Concepts : symptôme, hypothèse, preuve ; le chemin d'une erreur visible côté utilisateur vers le service fautif ; le rôle des exemplars (des métriques vers les traces) et des logs reliés à la trace pour nommer la cause.
 
 Démonstration : activer un feature flag qui provoque des erreurs, constater le symptôme, remonter des métriques aux traces puis aux logs, et nommer la cause sans aide.
 

@@ -1,9 +1,12 @@
-# Collector du lab 10, fourni au participant : c'est lui que le lab supervise.
-# Il reçoit en OTLP/HTTP, exporte en debug, et publie ses métriques internes
-# sur le port 8888, que Prometheus interroge (voir ../prometheus/prometheus.yml).
+# Collector du lab 10, configuration de départ.
+# Reçoit en OTLP (gRPC et HTTP), envoie les traces à Jaeger, les métriques à
+# Prometheus (OTLP/HTTP) et les logs vers debug, et expose ses métriques
+# internes sur le port 8888.
 receivers:
   otlp:
     protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
 
@@ -11,14 +14,23 @@ processors:
   memory_limiter:
     check_interval: 1s
     limit_mib: 256
-  batch:
+    spike_limit_mib: 64
+  batch: {}
 
 exporters:
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  otlp_http/prometheus:
+    metrics_endpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
   debug:
     verbosity: basic
 
 service:
   telemetry:
+    logs:
+      level: info
     metrics:
       readers:
         - pull:
@@ -28,6 +40,14 @@ service:
                 port: 8888
   pipelines:
     traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/jaeger]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/prometheus]
+    logs:
       receivers: [otlp]
       processors: [memory_limiter, batch]
       exporters: [debug]

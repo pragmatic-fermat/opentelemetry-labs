@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Trafic de démonstration du lab 10.
 
-Envoie au **collector**, en OTLP/HTTP JSON et sans dépendance externe :
+Envoie au collector, en OTLP/HTTP JSON et sans dépendance externe :
 
 - des traces de sondes de santé et des traces de commande, sur deux services ;
 - des logs qui portent le trace_id et le span_id du span associé ;
 - une métrique cumulative de commandes, répartie par statut.
 
 Le bruit est volontaire : sondes nombreuses, identifiant de client propre à
-chaque commande, adresse électronique en clair, quelques commandes en échec et
-quelques commandes lentes. Il sert à exercer les processors du **collector** et
-à donner des valeurs à ses métriques internes.
+chaque commande (user.id), adresse électronique en clair (user.email), attribut
+volontairement hors convention (app_tier), quelques commandes en échec et
+quelques commandes lentes. Il sert à exercer les processors du collector et à
+donner des valeurs à ses métriques internes.
 
 Variables d'environnement :
 
@@ -36,7 +37,7 @@ SERVICES = ("boutique", "paiement")
 PRENOMS = ("alice", "bruno", "camille", "david", "elise", "farid", "gia", "hugo")
 NIVEAUX = {"DEBUG": 5, "INFO": 9, "ERROR": 17}
 
-compteurs = {"ok": 0, "erreur": 0}
+compteurs = {"ok": 0, "error": 0}
 debut = time.time_ns()
 
 
@@ -126,7 +127,8 @@ def trace_commande(spans, logs):
                   champs={"http.request.method": "POST", "http.route": "/commande",
                           "http.response.status_code": statut,
                           "user.id": "u-%d" % client,
-                          "user.email": "%s.%d@example.com" % (prenom, client)},
+                          "user.email": "%s.%d@example.com" % (prenom, client),
+                          "app_tier": "standard"},
                   erreur="paiement refusé" if echec else None)
     lecture = span(trace_id, "SELECT commandes", 3, depart + 1_000_000,
                    depart + 9_000_000, parent=racine,
@@ -150,7 +152,7 @@ def trace_commande(spans, logs):
     if echec:
         logs["paiement"].append(log("ERROR", "paiement échoué : carte refusée",
                                     trace_id, serveur["spanId"]))
-        compteurs["erreur"] += 1
+        compteurs["error"] += 1
     else:
         logs["boutique"].append(log("INFO", "commande %d enregistrée" % commande,
                                     trace_id, racine["spanId"]))
@@ -166,7 +168,7 @@ def envoyer(chemin, charge):
     try:
         urllib.request.urlopen(requete, timeout=5).read()
     except Exception as erreur:
-        # Le **collector** peut être redémarré pendant un exercice : on continue.
+        # Le collector peut être redémarré pendant un exercice : on continue.
         print("envoi %s impossible : %s" % (chemin, erreur), flush=True)
 
 
@@ -184,7 +186,7 @@ def envoyer_signaux(spans, logs):
 def envoyer_metrique():
     maintenant = str(time.time_ns())
     points = [
-        {"attributes": attributs({"statut": statut}),
+        {"attributes": attributs({"status": statut}),
          "startTimeUnixNano": str(debut),
          "timeUnixNano": maintenant,
          "asInt": str(valeur)}
@@ -202,17 +204,20 @@ def envoyer_metrique():
 def main():
     print("envoi d'environ %g traces/s vers %s" % (RATE, ENDPOINT), flush=True)
     derniere_metrique = 0.0
-    while True:
-        tick = time.time()
-        spans = {service: [] for service in SERVICES}
-        logs = {service: [] for service in SERVICES}
-        for _ in range(max(1, round(RATE))):
-            (trace_sante if random.random() < PART_SANTE else trace_commande)(spans, logs)
-        envoyer_signaux(spans, logs)
-        if tick - derniere_metrique >= 10:
-            envoyer_metrique()
-            derniere_metrique = tick
-        time.sleep(max(0.0, 1.0 - (time.time() - tick)))
+    try:
+        while True:
+            tick = time.time()
+            spans = {service: [] for service in SERVICES}
+            logs = {service: [] for service in SERVICES}
+            for _ in range(max(1, round(RATE))):
+                (trace_sante if random.random() < PART_SANTE else trace_commande)(spans, logs)
+            envoyer_signaux(spans, logs)
+            if tick - derniere_metrique >= 10:
+                envoyer_metrique()
+                derniere_metrique = tick
+            time.sleep(max(0.0, 1.0 - (time.time() - tick)))
+    except KeyboardInterrupt:
+        print("arrêt du générateur.", flush=True)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 # Objectifs
 
-<sub>1</sub> À la fin du lab, vous saurez :
+À la fin du lab, vous saurez :
 
 - configurer le SDK OpenTelemetry pour Python (`Resource`, `TracerProvider`, `BatchSpanProcessor`, `OTLPSpanExporter`) ;
 - créer des spans avec un type (`SpanKind`), des attributs métier et HTTP, des événements et un statut d'erreur ;
@@ -25,15 +25,15 @@
 
 ## Environnement
 
-Ce lab se déroule sur la machine cliente `clt-N` (N est votre numéro de participant), dans le dossier `~/lab07`. La machine serveur `srv-N` n'est pas sollicitée dans ce lab.
+<sub>1</sub> Ce lab se déroule sur la machine cliente `clt-N` (N est votre numéro de participant), dans le dossier `~/lab07`. La machine serveur `srv-N` n'est pas sollicitée dans ce lab.
 
-<sub>2</sub> Vous travaillez depuis le terminal web de `clt-N`, dans `/root`, où le dépôt des labs est cloné dans `/root/opentelemetry-labs`.
+Vous travaillez depuis le terminal web de `clt-N`, dans `/root`, où le dépôt des labs est cloné dans `/root/opentelemetry-labs`.
 
-L'application d'exemple se compose de deux services : `shop` reçoit les commandes et interroge `inventory` pour vérifier la disponibilité des stocks. Vous allez instrumenter ce code Python manuellement en utilisant l'API et le SDK OpenTelemetry, sans recourir à un agent d'auto-instrumentation.
+<sub>2</sub> L'application d'exemple se compose de deux services : `shop` reçoit les commandes et interroge `inventory` pour vérifier la disponibilité des stocks. Vous allez instrumenter ce code Python manuellement en utilisant l'API et le SDK OpenTelemetry, sans recourir à un agent d'auto-instrumentation.
 
-<sub>3</sub> Le [lab 1](Lab_01_Socle.md) est recommandé pour comprendre le rôle du **collector** et le format OTLP. Aucune expertise en développement Python n'est nécessaire : les extraits de code sont courts, abondamment commentés et accompagnés d'explications sur les idiomes du langage.
+Le [lab 1](Lab_01_Socle.md) est recommandé pour comprendre le rôle du **collector** et le format OTLP. Aucune expertise en développement Python n'est nécessaire : les extraits de code sont courts, abondamment commentés et accompagnés d'explications sur les idiomes du langage.
 
-Versions utilisées dans ce lab :
+<sub>3</sub> Versions utilisées dans ce lab :
 
 | Composant | Version |
 |---|---|
@@ -43,11 +43,11 @@ Versions utilisées dans ce lab :
 | **collector** OpenTelemetry (distribution `otelcol-contrib`) | 0.165.0 |
 | Jaeger | 2.23.0 |
 
-<sub>4</sub> L'interface web de Jaeger est accessible depuis votre navigateur sur `clt-N` : `http://$CLT_HOST:16686` (TCP/16686).
+L'interface web de Jaeger est accessible depuis votre navigateur sur `clt-N` : `http://$CLT_HOST:16686` (TCP/16686).
 
 ## 1. Démarrer l'application sans instrumentation
 
-Sur `clt-N`, copiez les fichiers fournis dans le dossier de travail `~/lab07`, puis construisez et démarrez la stack Docker :
+<sub>4</sub> Sur `clt-N`, copiez les fichiers fournis dans le dossier de travail `~/lab07`, puis construisez et démarrez la stack Docker :
 
 ```bash
 mkdir -p ~/lab07
@@ -57,13 +57,13 @@ docker compose up -d --build
 docker compose ps
 ```
 
-<sub>5</sub> La stack comprend l'application (`shop` sur le port 8080 et `inventory` sur le port 8081), un **collector** local recevant sur le port 4318 et une instance Jaeger exposée sur le port 16686.
+La stack comprend l'application (`shop` sur le port 8080 et `inventory` sur le port 8081), un **collector** local recevant sur le port 4318 et une instance Jaeger exposée sur le port 16686.
 
-Le dossier `app/` contient le code source Python. Les modules `orders.py` et `stock.py` portent la logique métier et ne sont pas modifiés. Au fil du lab, vous allez compléter quatre modules : `telemetry.py`, `shop_handler.py`, `inventory_handler.py` et `inventory_client.py`. Leurs versions initiales ne produisent aucune télémétrie.
+<sub>5</sub> Le dossier `app/` contient le code source Python. Les modules `orders.py` et `stock.py` portent la logique métier et ne sont pas modifiés. Au fil du lab, vous allez compléter quatre modules : `telemetry.py`, `shop_handler.py`, `inventory_handler.py` et `inventory_client.py`. Leurs versions initiales ne produisent aucune télémétrie.
 
-<sub>6</sub> Le dossier `app/` est monté en volume dans les conteneurs : après chaque modification de fichier, un redémarrage des conteneurs applicatifs avec `docker compose restart shop inventory` suffit pour appliquer vos changements sans reconstruire l'image.
+Le dossier `app/` est monté en volume dans les conteneurs : après chaque modification de fichier, un redémarrage des conteneurs applicatifs avec `docker compose restart shop inventory` suffit pour appliquer vos changements sans reconstruire l'image.
 
-Sur `clt-N`, envoyez trois commandes de test à l'aide du script `order.sh` (articles connus : `coffee` avec un stock de 12, `mug` avec un stock de 3, et `tea` en rupture avec un stock de 0) :
+<sub>6</sub> Sur `clt-N`, envoyez trois commandes de test à l'aide du script `order.sh` (articles connus : `coffee` avec un stock de 12, `mug` avec un stock de 3, et `tea` en rupture avec un stock de 0) :
 
 ```bash
 ./order.sh coffee 2 alice
@@ -71,7 +71,7 @@ Sur `clt-N`, envoyez trois commandes de test à l'aide du script `order.sh` (art
 ./order.sh pizza
 ```
 
-<sub>7</sub> On obtient, le code HTTP de réponse étant affiché entre crochets :
+On obtient, le code HTTP de réponse étant affiché entre crochets :
 
 ```text
 {"status":"accepted","total":9.0} [201]
@@ -79,19 +79,19 @@ Sur `clt-N`, envoyez trois commandes de test à l'aide du script `order.sh` (art
 {"error":"unknown sku"} [404]
 ```
 
-Sur `clt-N`, vérifiez les services enregistrés dans Jaeger :
+<sub>7</sub> Sur `clt-N`, vérifiez les services enregistrés dans Jaeger :
 
 ```bash
 curl -s http://localhost:16686/api/v3/services | jq -r '.services[]'
 ```
 
-<sub>8</sub> La commande ne retourne que `jaeger`. L'application fonctionne, mais n'émet aucune donnée d'observabilité.
+La commande ne retourne que `jaeger`. L'application fonctionne, mais n'émet aucune donnée d'observabilité.
 
 ## 2. Configurer le SDK
 
-Pour produire des traces, une application doit initialiser un `TracerProvider`. Cet objet gère la configuration globale du traçage : il définit qui émet la télémétrie (la ressource), comment traiter les spans terminés (le processor) et vers quelle destination les expédier (l'exporter).
+<sub>8</sub> Pour produire des traces, une application doit initialiser un `TracerProvider`. Cet objet gère la configuration globale du traçage : il définit qui émet la télémétrie (la ressource), comment traiter les spans terminés (le processor) et vers quelle destination les expédier (l'exporter).
 
-<sub>9</sub> Vous allez écrire le module `telemetry.py`, que `shop.py` et `inventory.py` appellent au démarrage en lui passant le nom de leur service respectif.
+Vous allez écrire le module `telemetry.py`, que `shop.py` et `inventory.py` appellent au démarrage en lui passant le nom de leur service respectif.
 
 > [!NOTE]
 >
@@ -102,7 +102,7 @@ Pour produire des traces, une application doit initialiser un `TracerProvider`. 
 > - `OTLPSpanExporter` : client d'exportation qui transmet les données au **collector** en HTTP/protobuf sur le port 4318. Instancié sans paramètre, il lit automatiquement la variable d'environnement standard `OTEL_EXPORTER_OTLP_ENDPOINT` définie dans `compose.yaml`.
 > - `trace.set_tracer_provider` : déclare cette instance comme le fournisseur global du processus Python, accessible par tout module via `trace.get_tracer()`.
 
-Sur `clt-N`, créez `app/telemetry.py` :
+<sub>9</sub> Sur `clt-N`, créez `app/telemetry.py` :
 
 ```bash
 cat > app/telemetry.py <<'EOF'
@@ -147,7 +147,7 @@ def setup(service_name):
 EOF
 ```
 
-<sub>10</sub> Sur `clt-N`, redémarrez les conteneurs applicatifs, puis validez le bon fonctionnement du SDK en exécutant un court script de test dans le conteneur `shop` :
+Sur `clt-N`, redémarrez les conteneurs applicatifs, puis validez le bon fonctionnement du SDK en exécutant un court script de test dans le conteneur `shop` :
 
 ```bash
 docker compose restart shop inventory
@@ -167,19 +167,19 @@ EOF
 >
 > La syntaxe `python - <<'EOF'` permet d'exécuter un script Python éphémère transmis sur l'entrée standard du conteneur. L'appel explicite à `shutdown()` force le vidage immédiat de la file d'attente du `BatchSpanProcessor` avant la fin du processus.
 
-Interrogez l'API de Jaeger sur `clt-N` :
+<sub>10</sub> Interrogez l'API de Jaeger sur `clt-N` :
 
 ```bash
 curl -s http://localhost:16686/api/v3/services | jq -c '.services'
 ```
 
-<sub>11</sub> La liste contient désormais `smoke-test`.
+La liste contient désormais `smoke-test`.
 
-Passez une commande avec `./order.sh coffee 2 alice` : la commande réussit, mais ni `shop` ni `inventory` n'apparaissent encore dans Jaeger. L'initialisation du SDK ne génère aucune télémétrie par elle-même : il faut maintenant instrumenter le code qui traite les requêtes.
+<sub>11</sub> Passez une commande avec `./order.sh coffee 2 alice` : la commande réussit, mais ni `shop` ni `inventory` n'apparaissent encore dans Jaeger. L'initialisation du SDK ne génère aucune télémétrie par elle-même : il faut maintenant instrumenter le code qui traite les requêtes.
 
 ## 3. Créer des spans dans shop
 
-<sub>12</sub> Le module `shop_handler.py` constitue le point d'entrée HTTP de `POST /orders` : il reçoit les données de commande et appelle la logique de `orders.py`. Vous allez encapsuler ce traitement dans un span OpenTelemetry.
+Le module `shop_handler.py` constitue le point d'entrée HTTP de `POST /orders` : il reçoit les données de commande et appelle la logique de `orders.py`. Vous allez encapsuler ce traitement dans un span OpenTelemetry.
 
 > [!NOTE]
 >
@@ -188,7 +188,7 @@ Passez une commande avec `./order.sh coffee 2 alice` : la commande réussit, mai
 > - La méthode `payload.get("clé", valeur_par_défaut)` extrait une valeur d'un dictionnaire sans lever d'erreur `KeyError` si la clé est absente.
 > - `SpanKind.SERVER` indique que ce span mesure le traitement d'une requête réseau entrante reçue par le service.
 
-Sur `clt-N`, écrivez la version instrumentée de `app/shop_handler.py` :
+<sub>12</sub> Sur `clt-N`, écrivez la version instrumentée de `app/shop_handler.py` :
 
 ```bash
 cat > app/shop_handler.py <<'EOF'
@@ -254,7 +254,7 @@ def create_order(payload, headers):
 EOF
 ```
 
-<sub>13</sub> Sur `clt-N`, redémarrez les conteneurs et générez les trois commandes :
+Sur `clt-N`, redémarrez les conteneurs et générez les trois commandes :
 
 ```bash
 docker compose restart shop inventory
@@ -263,21 +263,21 @@ docker compose restart shop inventory
 ./order.sh pizza
 ```
 
-Dans Jaeger (`http://$CLT_HOST:16686`), le service `shop` apparaît. La trace de la commande `pizza` ne comporte pour l'instant qu'un seul span, car l'appel vers `inventory` n'est pas encore instrumenté. Inspectez ses attributs via l'API locale :
+<sub>13</sub> Dans Jaeger (`http://$CLT_HOST:16686`), le service `shop` apparaît. La trace de la commande `pizza` ne comporte pour l'instant qu'un seul span, car l'appel vers `inventory` n'est pas encore instrumenté. Inspectez ses attributs via l'API locale :
 
 ```bash
 Q='http://localhost:16686/api/v3/traces?query.service_name=shop&query.startTimeMin=2020-01-01T00:00:00Z&query.startTimeMax=2030-01-01T00:00:00Z'
 curl -s "$Q" | jq -r '[.result.resourceSpans[].scopeSpans[].spans[] | select(.name=="POST /orders")] | sort_by(.startTimeUnixNano) | last | .attributes[] | "\(.key)=\(.value | (.stringValue // .intValue // .boolValue))"'
 ```
 
-<sub>14</sub> On retrouve notamment les attributs enregistrés :
+On retrouve notamment les attributs enregistrés :
 
 ```text
 order.sku=pizza
 http.response.status_code=404
 ```
 
-Vérifiez le statut du span :
+<sub>14</sub> Vérifiez le statut du span :
 
 ```bash
 curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.name=="POST /orders")] | sort_by(.startTimeUnixNano) | last | .status'
@@ -287,15 +287,15 @@ curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.na
 {"message":"unknown sku","code":2}
 ```
 
-<sub>15</sub> Le code numérique `2` correspond au statut d'erreur standard d'OpenTelemetry (`StatusCode.ERROR`).
+Le code numérique `2` correspond au statut d'erreur standard d'OpenTelemetry (`StatusCode.ERROR`).
 
-Consultez ensuite la trace de la commande `mug` : son span porte l'événement `stock.insufficient` avec la valeur du stock résiduel (`3`), visible dans les détails du span.
+<sub>15</sub> Consultez ensuite la trace de la commande `mug` : son span porte l'événement `stock.insufficient` avec la valeur du stock résiduel (`3`), visible dans les détails du span.
 
 ### Hacher l'identité avant l'export
 
-<sub>16</sub> L'attribut `enduser.id` identifie l'utilisateur final. Conserver cette information en clair dans un backend d'observabilité expose des données personnelles. Plutôt que de supprimer cet attribut, vous allez remplacer sa valeur par son empreinte cryptographique : deux commandes d'un même client porteront la même empreinte, permettant de corréler ses requêtes sans divulguer son identité.
+L'attribut `enduser.id` identifie l'utilisateur final. Conserver cette information en clair dans un backend d'observabilité expose des données personnelles. Plutôt que de supprimer cet attribut, vous allez remplacer sa valeur par son empreinte cryptographique : deux commandes d'un même client porteront la même empreinte, permettant de corréler ses requêtes sans divulguer son identité.
 
-Le **collector** lit `otelcol/config.yaml`. Créez un second fichier de configuration `otelcol/anonymize.yaml` qui insère un processor `transform` basé sur le langage OTTL :
+<sub>16</sub> Le **collector** lit `otelcol/config.yaml`. Créez un second fichier de configuration `otelcol/anonymize.yaml` qui insère un processor `transform` basé sur le langage OTTL :
 
 ```bash
 cat > otelcol/anonymize.yaml <<'EOF'
@@ -316,16 +316,16 @@ service:
 EOF
 ```
 
-<sub>17</sub> La fonction `SHA256` calcule le condensat de l'identifiant et `Substring(..., 0, 8)` en retient les huit premiers caractères. La clause `where` garantit que l'instruction ne s'applique qu'aux spans portant cet attribut.
+La fonction `SHA256` calcule le condensat de l'identifiant et `Substring(..., 0, 8)` en retient les huit premiers caractères. La clause `where` garantit que l'instruction ne s'applique qu'aux spans portant cet attribut.
 
-Sur `clt-N`, déclarez ce second fichier dans `compose.yaml` et recréez le conteneur du **collector** :
+<sub>17</sub> Sur `clt-N`, déclarez ce second fichier dans `compose.yaml` et recréez le conteneur du **collector** :
 
 ```bash
 sed -i 's|command: \["--config=/etc/otelcol/config.yaml"\]|command: ["--config=/etc/otelcol/config.yaml", "--config=/etc/otelcol/anonymize.yaml"]|' compose.yaml
 docker compose up -d otelcol
 ```
 
-<sub>18</sub> Passez une commande et vérifiez l'effet du processor :
+Passez une commande et vérifiez l'effet du processor :
 
 ```bash
 ./order.sh coffee 2 alice
@@ -338,19 +338,19 @@ enduser.id=2bd806c9
 customer.id=alice
 ```
 
-L'attribut `enduser.id` a été remplacé par l'empreinte `2bd806c9`, tandis que `customer.id` est resté inchangé. Dans l'interface web de Jaeger (`http://$CLT_HOST:16686`), le panneau de détails du span affiche ces attributs :
+<sub>18</sub> L'attribut `enduser.id` a été remplacé par l'empreinte `2bd806c9`, tandis que `customer.id` est resté inchangé. Dans l'interface web de Jaeger (`http://$CLT_HOST:16686`), le panneau de détails du span affiche ces attributs :
 
 ![Détail du span POST /orders dans Jaeger avec attributs métier et ressource](img/lab07-jaeger-shop-attributes.png)
 
 ## 4. Propager le contexte entre les services
 
-<sub>19</sub> Jusqu'ici, le service `inventory` n'est pas instrumenté. Lorsque `shop` l'interroge, la continuité de la trace est rompue. Vous allez instrumenter les deux côtés de la communication HTTP pour rétablir cette chaîne.
+Jusqu'ici, le service `inventory` n'est pas instrumenté. Lorsque `shop` l'interroge, la continuité de la trace est rompue. Vous allez instrumenter les deux côtés de la communication HTTP pour rétablir cette chaîne.
 
 ### Côté inventory
 
-Le module `inventory_handler.py` reçoit la requête `GET /stock/<sku>`. Vous allez en extraire le contexte parent et créer un span serveur, ainsi qu'un sous-span interne mesurant la consultation du stock.
+<sub>19</sub> Le module `inventory_handler.py` reçoit la requête `GET /stock/<sku>`. Vous allez en extraire le contexte parent et créer un span serveur, ainsi qu'un sous-span interne mesurant la consultation du stock.
 
-<sub>20</sub> Sur `clt-N`, écrivez `app/inventory_handler.py` :
+Sur `clt-N`, écrivez `app/inventory_handler.py` :
 
 ```bash
 cat > app/inventory_handler.py <<'EOF'
@@ -408,14 +408,14 @@ def lookup(sku, headers):
 EOF
 ```
 
-Sur `clt-N`, appliquez le changement et passez une commande :
+<sub>20</sub> Sur `clt-N`, appliquez le changement et passez une commande :
 
 ```bash
 docker compose restart shop inventory
 ./order.sh coffee 2 alice
 ```
 
-<sub>21</sub> Comparez les identifiants de trace enregistrés pour `shop` et pour `inventory` :
+Comparez les identifiants de trace enregistrés pour `shop` et pour `inventory` :
 
 ```bash
 for s in shop inventory; do
@@ -425,17 +425,17 @@ for s in shop inventory; do
 done
 ```
 
-Les deux identifiants sont distincts : `inventory` a créé sa propre trace car `shop` n'injecte pas encore le contexte de propagation dans sa requête sortante.
+<sub>21</sub> Les deux identifiants sont distincts : `inventory` a créé sa propre trace car `shop` n'injecte pas encore le contexte de propagation dans sa requête sortante.
 
 ### Côté shop
 
-<sub>22</sub> Le module `inventory_client.py` effectue l'appel HTTP sortant vers `inventory`. Vous allez créer un span client (`SpanKind.CLIENT`) et y injecter le contexte actif dans les en-têtes HTTP de la requête avec `inject(headers)`.
+Le module `inventory_client.py` effectue l'appel HTTP sortant vers `inventory`. Vous allez créer un span client (`SpanKind.CLIENT`) et y injecter le contexte actif dans les en-têtes HTTP de la requête avec `inject(headers)`.
 
 > [!NOTE]
 >
 > Le mécanisme W3C `Trace Context` repose sur l'en-tête HTTP standardisé `traceparent`. La fonction `inject(headers)` sérialise le `trace_id` et le `span_id` du span actif dans ce dictionnaire, permettant au service distant récepteur de reconstruire la hiérarchie parent-enfant via `extract(headers)`.
 
-Sur `clt-N`, écrivez `app/inventory_client.py` :
+<sub>22</sub> Sur `clt-N`, écrivez `app/inventory_client.py` :
 
 ```bash
 cat > app/inventory_client.py <<'EOF'
@@ -484,7 +484,7 @@ def get_stock(sku):
 EOF
 ```
 
-<sub>23</sub> Sur `clt-N`, redémarrez les services et passez une commande :
+Sur `clt-N`, redémarrez les services et passez une commande :
 
 ```bash
 docker compose restart shop inventory
@@ -492,7 +492,7 @@ docker compose restart shop inventory
 sleep 4
 ```
 
-Vérifiez que la trace relie désormais les deux services et comporte quatre spans. Récupérez d'abord l'identifiant de la trace de la commande qui vient d'être passée, puis interrogez cette trace :
+<sub>23</sub> Vérifiez que la trace relie désormais les deux services et comporte quatre spans. Récupérez d'abord l'identifiant de la trace de la commande qui vient d'être passée, puis interrogez cette trace :
 
 ```bash
 TID=$(curl -s "http://localhost:16686/api/v3/traces?query.service_name=shop&query.startTimeMin=$(date -u -d '1 minute ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
@@ -501,24 +501,24 @@ curl -s "http://localhost:16686/api/v3/traces/$TID" \
   | jq -c '([.result.resourceSpans[].resource.attributes[] | select(.key=="service.name") | .value.stringValue] | sort), ([.result.resourceSpans[].scopeSpans[].spans[]] | length)'
 ```
 
-<sub>24</sub> On obtient :
+On obtient :
 
 ```text
 ["inventory","shop"]
 4
 ```
 
-Dans l'interface web de Jaeger, la trace complète affiche la hiérarchie de bout en bout : `POST /orders` (serveur) appelle `GET inventory` (client), qui déclenche `GET /stock/{sku}` (serveur sur inventory), qui englobe à son tour `load_stock` (interne) :
+<sub>24</sub> Dans l'interface web de Jaeger, la trace complète affiche la hiérarchie de bout en bout : `POST /orders` (serveur) appelle `GET inventory` (client), qui déclenche `GET /stock/{sku}` (serveur sur inventory), qui englobe à son tour `load_stock` (interne) :
 
 ![Trace distribuée de bout en bout reliant shop et inventory](img/lab07-jaeger-trace-complete.png)
 
 ### Faire voyager une donnée avec le baggage
 
-<sub>25</sub> Le baggage est un ensemble de paires clé-valeur qui voyage dans l'en-tête HTTP `baggage`, à côté de `traceparent`. Il accompagne la trace vers tous les services en aval. Il ne devient pas automatiquement un attribut de span : un service qui veut le voir dans Jaeger doit lire l'entrée dans le contexte reçu et l'écrire lui-même sur son span.
+Le baggage est un ensemble de paires clé-valeur qui voyage dans l'en-tête HTTP `baggage`, à côté de `traceparent`. Il accompagne la trace vers tous les services en aval. Il ne devient pas automatiquement un attribut de span : un service qui veut le voir dans Jaeger doit lire l'entrée dans le contexte reçu et l'écrire lui-même sur son span.
 
-Les propagateurs par défaut du SDK Python incluent `tracecontext` et `baggage`. Ni `telemetry.py` ni `compose.yaml` ne fixent `OTEL_PROPAGATORS` : l'en-tête `baggage` est donc transmis sans réglage supplémentaire.
+<sub>25</sub> Les propagateurs par défaut du SDK Python incluent `tracecontext` et `baggage`. Ni `telemetry.py` ni `compose.yaml` ne fixent `OTEL_PROPAGATORS` : l'en-tête `baggage` est donc transmis sans réglage supplémentaire.
 
-<sub>26</sub> Côté `shop`, réécrivez `app/inventory_client.py` pour poser une entrée `customer.tier` avant l'appel :
+Côté `shop`, réécrivez `app/inventory_client.py` pour poser une entrée `customer.tier` avant l'appel :
 
 ```bash
 cat > app/inventory_client.py <<'EOF'
@@ -571,9 +571,9 @@ def get_stock(sku):
 EOF
 ```
 
-La fonction `set_baggage` renvoie un nouveau contexte, car un contexte OpenTelemetry est immuable. C'est ce contexte, et non celui du span actif, qu'il faut passer à `inject` pour que l'entrée voyage avec `traceparent`.
+<sub>26</sub> La fonction `set_baggage` renvoie un nouveau contexte, car un contexte OpenTelemetry est immuable. C'est ce contexte, et non celui du span actif, qu'il faut passer à `inject` pour que l'entrée voyage avec `traceparent`.
 
-<sub>27</sub> Côté `inventory`, réécrivez `app/inventory_handler.py` pour lire l'entrée et la copier sur le span serveur :
+Côté `inventory`, réécrivez `app/inventory_handler.py` pour lire l'entrée et la copier sur le span serveur :
 
 ```bash
 cat > app/inventory_handler.py <<'EOF'
@@ -641,7 +641,7 @@ def lookup(sku, headers):
 EOF
 ```
 
-Redémarrez les services et passez une commande :
+<sub>27</sub> Redémarrez les services et passez une commande :
 
 ```bash
 docker compose restart shop inventory
@@ -649,32 +649,32 @@ docker compose restart shop inventory
 sleep 4
 ```
 
-<sub>28</sub> Preuve sur le réseau : le gestionnaire d'`inventory` journalise l'en-tête `baggage` reçu. Affichez la ligne :
+Preuve sur le réseau : le gestionnaire d'`inventory` journalise l'en-tête `baggage` reçu. Affichez la ligne :
 
 ```bash
 docker compose logs --no-log-prefix inventory | grep "baggage recu" | tail -1 | cut -d' ' -f3-
 ```
 
-On obtient :
+<sub>28</sub> On obtient :
 
 ```text
 INFO inventory.handler baggage recu : customer.tier=gold
 ```
 
-<sub>29</sub> Preuve dans Jaeger : interrogez la trace de la commande et lisez l'attribut sur le span serveur d'`inventory` :
+Preuve dans Jaeger : interrogez la trace de la commande et lisez l'attribut sur le span serveur d'`inventory` :
 
 ```bash
 curl -s "http://localhost:16686/api/v3/traces?query.service_name=shop&query.startTimeMin=$(date -u -d '1 minute ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
   | jq -r '.result.resourceSpans[].scopeSpans[].spans[] | select(.name=="GET /stock/{sku}") | .attributes[] | select(.key=="customer.tier") | "\(.key)=\(.value.stringValue)"' | tail -1
 ```
 
-On obtient :
+<sub>29</sub> On obtient :
 
 ```text
 customer.tier=gold
 ```
 
-<sub>30</sub> L'attribut n'apparaît pas sur les spans de `shop` : le service a posé le baggage et l'a transmis, mais il ne l'a pas écrit sur ses propres spans.
+L'attribut n'apparaît pas sur les spans de `shop` : le service a posé le baggage et l'a transmis, mais il ne l'a pas écrit sur ses propres spans.
 
 > [!WARNING]
 >
@@ -682,7 +682,7 @@ customer.tier=gold
 
 ### Comportement lors d'une panne
 
-Simulez maintenant une défaillance en arrêtant le service `inventory` avant d'envoyer une commande :
+<sub>30</sub> Simulez maintenant une défaillance en arrêtant le service `inventory` avant d'envoyer une commande :
 
 ```bash
 docker compose stop inventory
@@ -690,21 +690,21 @@ docker compose stop inventory
 docker compose start inventory
 ```
 
-<sub>31</sub> La commande renvoie le code HTTP 502 :
+La commande renvoie le code HTTP 502 :
 
 ```text
 {"error":"inventory unavailable"} [502]
 ```
 
-Dans Jaeger, la trace correspondante met en évidence le span client `GET inventory` en erreur. Le gestionnaire de contexte `with tracer.start_as_current_span(...)` a intercepté l'exception réseau levée par `requests` et a automatiquement attaché l'événement `exception` au span :
+<sub>31</sub> Dans Jaeger, la trace correspondante met en évidence le span client `GET inventory` en erreur. Le gestionnaire de contexte `with tracer.start_as_current_span(...)` a intercepté l'exception réseau levée par `requests` et a automatiquement attaché l'événement `exception` au span :
 
 ![Span client GET inventory en erreur avec événement exception dans Jaeger](img/lab07-jaeger-panne-exception.png)
 
 ## Cleanup
 
-<sub>32</sub> Le cleanup arrête la stack et supprime les conteneurs et images locales sur `clt-N`.
+Le cleanup arrête la stack et supprime les conteneurs et images locales sur `clt-N`.
 
-Sur `clt-N`, arrêtez la stack Docker Compose et supprimez les images locales et le dossier de travail :
+<sub>32</sub> Sur `clt-N`, arrêtez la stack Docker Compose et supprimez les images locales et le dossier de travail :
 
 ```bash
 cd ~/lab07
@@ -712,14 +712,14 @@ docker compose down -v --rmi local
 rm -rf ~/lab07
 ```
 
-<sub>33</sub> Vérifiez que les conteneurs sont supprimés et que les ports sont libérés :
+Vérifiez que les conteneurs sont supprimés et que les ports sont libérés :
 
 ```bash
 docker ps -a --format '{{.Names}}' | grep lab07 || echo "aucun conteneur lab07"
 ss -ltn | grep -E ':(8080|8081|16686|4318) ' || echo "ports libres"
 ```
 
-On obtient :
+<sub>33</sub> On obtient :
 
 ```text
 aucun conteneur lab07
@@ -728,7 +728,7 @@ ports libres
 
 ## Extra
 
-<sub>34</sub> Cet exercice optionnel permet d'approfondir les capacités de l'instrumentation manuelle.
+Cet exercice optionnel permet d'approfondir les capacités de l'instrumentation manuelle.
 
 - Instrumentez l'émission de métriques applicatives : créez un `MeterProvider` dans `telemetry.py` et ajoutez un compteur de commandes (`create_counter`) dans `shop_handler.py`.
 - Testez la reprise d'une trace externe en fournissant votre propre en-tête `traceparent` lors d'un appel `curl` (`curl -H 'traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' http://localhost:8080/orders -d '{"sku":"coffee","qty":1}' -H 'Content-Type: application/json'`) et constatez que Jaeger rattache la requête à cet identifiant de trace.

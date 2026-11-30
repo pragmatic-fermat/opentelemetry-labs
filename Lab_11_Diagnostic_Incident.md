@@ -33,11 +33,11 @@ La Demo OpenTelemetry (Astronomy Shop) est un site e-commerce de démonstration 
 
 La pile complète (application, Kafka, Jaeger, Prometheus, OpenSearch, Grafana) demande plusieurs gigaoctets : comptez 4 Go et plus, et ne démarrez pas d'autre stack pendant le lab.
 
-<sub>3</sub> La Demo ne publie pas d'images applicatives versionnées : ses images sont étiquetées `latest` et suivent la branche par défaut. Associer ces images au tag 3.1.0 ne fonctionne pas (deux services désalignés : l'auto-instrumentation de `payment` et le contrôle de santé de `recommendation`), et le lab clone donc la branche par défaut. Les noms de flags, de panneaux et de variantes cités sont ceux du 29/11/2026 ; si la branche a évolué depuis, vérifiez-les dans l'interface.
+<sub>3</sub> La Demo ne publie pas d'images applicatives versionnées : ses images sont étiquetées `latest` et suivent la branche par défaut. Associer ces images au tag 3.1.0 ne fonctionne pas (deux services désalignés : l'auto-instrumentation de `payment` et le contrôle de santé de `recommendation`), et le lab clone donc la branche par défaut. Les noms de flags, de panneaux et de variantes cités sont ceux du 30/11/2026 ; si la branche a évolué depuis, vérifiez-les dans l'interface.
 
 | Composant | Version |
 |---|---|
-| OpenTelemetry Demo (branche par défaut) | fichiers du 29/11/2026, images `latest` |
+| OpenTelemetry Demo (branche par défaut) | fichiers du 30/11/2026, images `latest` |
 | Image `otelcol-contrib` embarquée | 0.165.0 |
 | Jaeger | 2.23.0 |
 | Prometheus | v3.16.0 |

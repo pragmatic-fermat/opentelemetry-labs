@@ -9,9 +9,10 @@ Envoie au collector, en OTLP/HTTP JSON et sans dépendance externe :
 
 Le bruit est volontaire : sondes nombreuses, identifiant de client propre à
 chaque commande (user.id), adresse électronique en clair (user.email), attribut
-volontairement hors convention (app_tier), quelques commandes en échec et
-quelques commandes lentes. Il sert à exercer les processors du collector et à
-donner des valeurs à ses métriques internes.
+volontairement hors convention (app_tier), segment client recopié du baggage
+(customer.tier), quelques commandes en échec et quelques commandes lentes. Il
+sert à exercer les processors du collector et à donner des valeurs à ses
+métriques internes.
 
 Variables d'environnement :
 
@@ -36,6 +37,7 @@ PART_LENTE = 0.06
 SERVICES = ("boutique", "paiement")
 PRENOMS = ("alice", "bruno", "camille", "david", "elise", "farid", "gia", "hugo")
 NIVEAUX = {"DEBUG": 5, "INFO": 9, "ERROR": 17}
+SEGMENTS = ("gold", "silver", "bronze")
 
 compteurs = {"ok": 0, "error": 0}
 debut = time.time_ns()
@@ -121,6 +123,7 @@ def trace_commande(spans, logs):
     client = random.randint(100000, 999999)
     prenom = random.choice(PRENOMS)
     commande = random.randint(10000, 99999)
+    segment = random.choice(SEGMENTS)
     statut = 502 if echec else 200
 
     racine = span(trace_id, "POST /commande", 2, depart, maintenant,
@@ -128,7 +131,8 @@ def trace_commande(spans, logs):
                           "http.response.status_code": statut,
                           "user.id": "u-%d" % client,
                           "user.email": "%s.%d@example.com" % (prenom, client),
-                          "app_tier": "standard"},
+                          "app_tier": "standard",
+                          "customer.tier": segment},
                   erreur="paiement refusé" if echec else None)
     lecture = span(trace_id, "SELECT commandes", 3, depart + 1_000_000,
                    depart + 9_000_000, parent=racine,

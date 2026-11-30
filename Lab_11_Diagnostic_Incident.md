@@ -1,7 +1,5 @@
 # Lab 11 : Diagnostic d'incident sur l'OpenTelemetry Demo
 
-Statut : objectifs, contenu et concepts rédigés. Les commandes et les résultats attendus restent à écrire.
-
 # Objectifs
 
 À la fin du lab, vous saurez :
@@ -27,62 +25,173 @@ Statut : objectifs, contenu et concepts rédigés. Les commandes et les résulta
 
 ## Environnement
 
-<sub>1</sub> Machine(s) : `clt-N` (Docker Compose) ou `k8s-N` (Helm), à confirmer à la rédaction.
+<sub>1</sub> Ce lab se déroule sur une seule machine, `clt-N`. Vous travaillez depuis le terminal web de `clt-N`, dans `/root`, et le dépôt des labs y est déjà cloné dans `/root/opentelemetry-labs`.
 
-Prérequis : [lab 1](Lab_01_Socle.md) recommandé. Plusieurs labs d'instrumentation sont utiles mais non obligatoires.
+La Demo OpenTelemetry (Astronomy Shop) est un site e-commerce de démonstration en microservices (une quinzaine de services : frontend, checkout, payment, product catalogue, cart, currency, shipping, email, etc.), instrumenté avec OpenTelemetry de bout en bout : traces, métriques et logs de tous les services convergent vers un **collector** embarqué, puis vers Jaeger, Prometheus et OpenSearch embarqués. Des feature flags permettent d'injecter des pannes réelles sans toucher au code.
 
-<sub>2</sub> Versions : à vérifier dans les registres et à dater au moment de la rédaction détaillée.
+<sub>2</sub> Le [lab 1](Lab_01_Socle.md) est recommandé pour la lecture des traces dans Jaeger. Aucun autre lab n'est exigé : la Demo embarque sa propre pile de collecte et ses backends.
 
-## Ce que ce lab introduit, suppose et laisse
+La pile complète (application, Kafka, Jaeger, Prometheus, OpenSearch, Grafana) demande plusieurs gigaoctets : comptez 4 Go et plus, et ne démarrez pas d'autre stack pendant le lab.
+
+<sub>3</sub> La Demo ne publie pas d'images applicatives versionnées : ses images sont étiquetées `latest` et suivent la branche par défaut. Associer ces images au tag 3.1.0 ne fonctionne pas (deux services désalignés : l'auto-instrumentation de `payment` et le contrôle de santé de `recommendation`), et le lab clone donc la branche par défaut. Les noms de flags, de panneaux et de variantes cités sont ceux du 29/11/2026 ; si la branche a évolué depuis, vérifiez-les dans l'interface.
+
+| Composant | Version |
+|---|---|
+| OpenTelemetry Demo (branche par défaut) | fichiers du 29/11/2026, images `latest` |
+| Image `otelcol-contrib` embarquée | 0.165.0 |
+| Jaeger | 2.23.0 |
+| Prometheus | v3.16.0 |
+| Grafana | 13.3.1 |
+
+### Ce que ce lab introduit, suppose et laisse
 
 - Introduit : une méthode de diagnostic sur une application que l'on n'a pas écrite, le croisement des trois signaux (exemplars des métriques vers les traces, `trace_id` et `span_id` entre traces et logs), et la rédaction d'un compte rendu d'incident.
 - Suppose vu : la lecture d'une trace et d'un log relié à sa trace. Aucun lab n'est exigé : la Demo embarque sa propre pile de collecte et de backends.
 - Laisse : la collecte ([lab 1](Lab_01_Socle.md), [lab 3](Lab_03_Kubernetes.md), [lab 4](Lab_04_Ansible_Jinja2.md)), l'instrumentation ([lab 5](Lab_05_NodeJS_Nginx.md) à [lab 7](Lab_07_Instrumentation_Manuelle.md)), et l'exploitation du **collector** ([lab 10](Lab_10_Exploitation.md)). Ce lab croise les trois signaux pour remonter à une cause, il n'enseigne pas la façon de les produire.
 
+### Interfaces et ports
+
+Le compose de la Demo publie ces interfaces sur la machine `clt-N` :
+
+| Interface | URL | Rôle |
+|---|---|---|
+| Boutique | `http://localhost:8080` | le site e-commerce |
+| Feature flags | `http://localhost:8080/feature` | activation des pannes |
+| Jaeger | `http://localhost:8080/jaeger/ui/` | traces |
+| Grafana | `http://localhost:8080/grafana/` | métriques et logs (admin / `admin`) |
+| Prometheus | `http://localhost:9090` | métriques |
+
 ## 1. Déployer la Demo et se repérer
 
-Concepts : une architecture inconnue et instrumentée ; la distinction entre ce que la télémétrie montre et ce que l'on suppose ; la lecture d'une carte de services à partir des traces et des métriques.
+<sub>4</sub> Clonez la Demo sur sa branche par défaut, puis démarrez-la :
 
-<sub>3</sub> Démonstration : la Demo tourne et se visite ; le participant cartographie ses services, son **collector** et ses backends, puis vérifie cette carte par une première requête suivie de bout en bout.
+```bash
+git clone --depth 1 https://github.com/open-telemetry/opentelemetry-demo.git ~/otel-demo
+cd ~/otel-demo
+docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml up -d
+```
 
-Hors périmètre : modifier la Demo, son image ou son instrumentation.
+Le dépôt découpe sa pile en trois fichiers, et il faut les trois : `compose.yaml` pour l'application, `compose.full.yaml` pour Kafka et les services comptables, `compose.observability.yaml` pour le **collector** et les backends. Sans le deuxième, `kafkaQueueProblems` n'a aucun effet ; sans le troisième, Jaeger, Prometheus et Grafana ne démarrent pas.
+
+<sub>5</sub> Le premier démarrage prend plusieurs minutes (téléchargement des images, près d'une trentaine de conteneurs). Sur une machine modeste, il peut s'arrêter sur `dependency failed to start: container kafka is unhealthy` : Kafka dépasse alors le délai de santé du compose. Dans ce cas, relancez exactement la même commande, les images sont déjà tirées et Kafka est prêt.
+
+Vérifiez que les services sont sains :
+
+```bash
+docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml ps --format "{{.Service}} {{.Status}}"
+```
+
+<sub>6</sub> Ouvrez la boutique sur `http://localhost:8080`, ajoutez un article au panier, et passez commande : le trafic de test alimente la télémétrie.
+
+Repérez l'architecture dans Jaeger : sélectionnez le service `frontend` et ouvrez une trace. Vous y verrez la chaîne des services appelés (cart, checkout, currency, etc.) avec leurs durées et leurs statuts. Dans Grafana, ouvrez le tableau de bord `Demo Dashboard` : les panneaux `Error Rate by Span Name` et `Average Duration by Span Name` servent au diagnostic, et les panneaux de logs interrogent OpenSearch.
+
+<sub>7</sub> Le schéma suivant montre les composants qui servent au diagnostic : l'application, sa collecte, et les trois backends.
+
+```mermaid
+---
+title: Architecture de la Demo : application, collecte, backends
+---
+flowchart LR
+  subgraph APP["Astronomy Shop"]
+    FRONT["frontend"] --> CART["cart"]
+    FRONT --> CHECK["checkout"]
+    CHECK --> PAY["payment"]
+    FRONT --> CUR["currency"]
+  end
+  APP -->|"OTLP"| OTC["otel-collector<br/>(embarqué)"]
+  OTC -->|"traces"| JAE["Jaeger"]
+  OTC -->|"métriques"| PROM["Prometheus"]
+  OTC -->|"logs"| OS["OpenSearch"]
+
+  classDef app fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef collector fill:#fef3c7,stroke:#b45309,color:#78350f
+  classDef backend fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
+
+  class FRONT,CART,CHECK,PAY,CUR app
+  class OTC collector
+  class JAE,PROM,OS backend
+```
 
 ## 2. Premier incident : une panne franche
 
-<sub>4</sub> Concepts : symptôme, hypothèse, preuve ; le chemin d'une erreur visible côté utilisateur vers le service fautif ; le rôle des exemplars (des métriques vers les traces) et des logs reliés à la trace pour nommer la cause.
+Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement.
 
-Démonstration : activer un feature flag qui provoque des erreurs, constater le symptôme, remonter des métriques aux traces puis aux logs, et nommer la cause sans aide.
+<sub>8</sub> Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
 
-<sub>5</sub> Hors périmètre : corriger le code de la Demo ; le feature flag est le seul levier d'injection.
+Menez le diagnostic dans l'ordre des signaux : les métriques d'abord, puis la trace, puis les logs.
+
+<sub>9</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
+
+Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
+
+```mermaid
+---
+title: Diagnostic d'une panne franche : du symptôme à la cause
+---
+flowchart LR
+  SYMPT["symptôme<br/>commande refusée au paiement"] --> METR["métriques<br/>taux d'erreur en hausse sur charge"]
+  METR --> TRACE["trace en erreur<br/>(Jaeger, filtre erreurs)"]
+  TRACE --> LOG["log corrélé<br/>(même traceId)"]
+  LOG --> CAUSE["cause : le service payment<br/>refuse la demande"]
+
+  classDef etape fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+  classDef ok fill:#dcfce7,stroke:#15803d,color:#14532d
+
+  class SYMPT,METR,TRACE,LOG etape
+  class CAUSE ok
+```
+
+<sub>10</sub> Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
+
+Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
 
 ## 3. Deuxième incident : une dégradation
 
-Concepts : l'absence d'erreur comme symptôme ; lenteur, saturation et consommation de ressources ; la comparaison entre un service sain et un service dégradé ; le choix du signal le plus rapide à lire selon la question posée.
+<sub>11</sub> Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Le lag du groupe de consommateurs monte.
 
-<sub>6</sub> Démonstration : activer un flag qui dégrade les performances, identifier le service responsable par les latences et les métriques de ressources, puis confirmer par une trace et un log.
+Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
 
-Hors périmètre : l'optimisation de la Demo ; on cherche la cause, pas le correctif.
+<sub>12</sub> Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
+
+Interrogez le lag dans Prometheus :
+
+```bash
+curl -s http://localhost:9090/api/v1/query \
+  --data-urlencode "query=sum(kafka_consumer_group_lag_sum_ratio)" \
+  | jq -r ".data.result[0].value[1]"
+```
+
+```text
+7946
+```
+
+<sub>13</sub> Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
+
+Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
+
+<sub>14</sub> Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
 
 ## 4. Troisième incident : cas libre
 
-<sub>7</sub> Concepts : transposer la méthode sans guide ; choisir soi-même ses preuves et l'ordre de lecture ; assumer un diagnostic incomplet et dire ce qui manque.
+Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
 
-Démonstration : choisir un scénario parmi ceux de la version retenue, le résoudre seul et rédiger le compte rendu sans aide.
+<sub>15</sub> Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
 
-<sub>8</sub> Hors périmètre : la liste des scénarios, à vérifier avec la version de la Demo au moment de la rédaction.
+Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
 
 ## 5. Synthèse : la méthode
 
-Concepts : une démarche réutilisable (symptôme, périmètre, preuve, cause, correctif proposé) ; ses limites, notamment les trous de collecte et l'échantillonnage (sampling), qui peuvent faire disparaître la preuve attendue.
+<sub>16</sub> Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
 
-<sub>9</sub> Démonstration : comparer les chemins suivis par les participants, formaliser la méthode en quelques étapes, et la confronter à un cas où la télémétrie manque.
-
-Hors périmètre : la mise en place d'alertes ou de tableaux de bord, qui relèvent du backend.
+Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
 
 ## Cleanup
 
-<sub>10</sub> À compléter : commandes qui défont ce que le lab a démarré.
+<sub>17</sub> Arrêtez et supprimez la Demo et ses volumes :
 
-## Extra
+```bash
+cd ~/otel-demo
+docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml down -v
+```
 
-À compléter. Idée : rejouer l'incident avec les logs du SDK (`OTEL_LOG_LEVEL=debug`) puis revenir au niveau `info`, et comparer ce que chacun apporte au diagnostic.
+Le dossier `~/otel-demo` peut être conservé pour rejouer le lab.

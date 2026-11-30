@@ -1,9 +1,15 @@
-# Collector du lab 10, fourni au participant : c'est lui que le lab supervise.
-# Il reçoit en OTLP/HTTP, exporte en debug, et publie ses métriques internes
-# sur le port 8888, que Prometheus interroge (voir ../prometheus/prometheus.yml).
+# Collector du lab 10, configuration finale (parties 4, 6 et 7 réunies).
+#
+# Quatre pipelines partagent le receiver otlp :
+# - traces        : tail sampling (erreurs, lenteurs, 10 % du reste) vers Jaeger
+# - traces/metrics: retire user.id, puis span_metrics dérive les métriques
+# - traces/erreurs: ne garde que les spans en erreur, vers le backend client
+# - metrics       : reçoit OTLP et span_metrics, exporte vers Prometheus
 receivers:
   otlp:
     protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
 
@@ -11,14 +17,63 @@ processors:
   memory_limiter:
     check_interval: 1s
     limit_mib: 256
-  batch:
+    spike_limit_mib: 64
+  transform/retire-user-id:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(span.attributes, "user.id")
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 50000
+    policies:
+      - name: erreurs
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: lentes
+        type: latency
+        latency:
+          threshold_ms: 1000
+      - name: echantillon
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 10
+  filter/erreurs-seules:
+    error_mode: ignore
+    traces:
+      span:
+        - 'status.code != 2'
+  batch: {}
+
+connectors:
+  span_metrics:
+    dimensions:
+      - name: http.route
 
 exporters:
+  otlp_grpc/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  otlp_http/prometheus:
+    metrics_endpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+  otlp_http/client-sink:
+    endpoint: https://client-sink:4318
+    encoding: json
+    tls:
+      ca_file: /etc/otelcol-certs/ca.crt
+      server_name_override: client-sink
+    headers:
+      authorization: "Bearer lab10-client-token"
   debug:
     verbosity: basic
 
 service:
   telemetry:
+    logs:
+      level: info
     metrics:
       readers:
         - pull:
@@ -28,6 +83,22 @@ service:
                 port: 8888
   pipelines:
     traces:
+      receivers: [otlp]
+      processors: [memory_limiter, tail_sampling, batch]
+      exporters: [otlp_grpc/jaeger]
+    traces/metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/retire-user-id]
+      exporters: [span_metrics]
+    traces/erreurs:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/erreurs-seules, batch]
+      exporters: [otlp_http/client-sink]
+    metrics:
+      receivers: [otlp, span_metrics]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/prometheus]
+    logs:
       receivers: [otlp]
       processors: [memory_limiter, batch]
       exporters: [debug]

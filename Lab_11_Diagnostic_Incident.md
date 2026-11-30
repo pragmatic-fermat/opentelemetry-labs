@@ -114,15 +114,27 @@ flowchart LR
 
 ## 2. Premier incident : une panne franche
 
-Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement.
+Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement. Attendez une à deux minutes que le générateur de charge produise des commandes et que la métrique dérivée atteigne Prometheus.
 
 <sub>8</sub> Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
 
 Menez le diagnostic dans l'ordre des signaux : les métriques d'abord, puis la trace, puis les logs.
 
-<sub>9</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
+<sub>9</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. La même lecture est possible dans Prometheus :
 
-Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
+```bash
+curl -s http://localhost:9090/api/v1/query \
+  --data-urlencode "query=sum(rate(traces_span_metrics_calls_total{span_name=\"charge\",status_code=\"STATUS_CODE_ERROR\"}[2m]))" \
+  | jq -r ".data.result[0].value[1] // \"vide\""
+```
+
+```text
+0.02279184235818292
+```
+
+Si la réponse est `vide`, attendez encore : la métrique dérivée apparaît avec un peu de retard après l'activation du flag. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
+
+<sub>10</sub> Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
 
 ```mermaid
 ---
@@ -141,19 +153,19 @@ flowchart LR
   class CAUSE ok
 ```
 
-<sub>10</sub> Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
+Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
 
-Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
+<sub>11</sub> Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
 
 ## 3. Deuxième incident : une dégradation
 
-<sub>11</sub> Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Le lag du groupe de consommateurs monte.
+Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Attendez deux minutes : le lag du groupe de consommateurs monte alors que les nouvelles commandes arrivent.
 
-Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
+<sub>12</sub> Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
 
-<sub>12</sub> Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
+Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
 
-Interrogez le lag dans Prometheus :
+<sub>13</sub> Interrogez le lag dans Prometheus :
 
 ```bash
 curl -s http://localhost:9090/api/v1/query \
@@ -165,33 +177,33 @@ curl -s http://localhost:9090/api/v1/query \
 7946
 ```
 
-<sub>13</sub> Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
+Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
 
-Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
+<sub>14</sub> Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
 
-<sub>14</sub> Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
+Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
 
 ## 4. Troisième incident : cas libre
 
-Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
+<sub>15</sub> Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
 
-<sub>15</sub> Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
+Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
 
-Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
+<sub>16</sub> Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
 
 ## 5. Synthèse : la méthode
 
-<sub>16</sub> Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
+Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
 
-Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
+<sub>17</sub> Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
 
 ## Cleanup
 
-<sub>17</sub> Arrêtez et supprimez la Demo et ses volumes :
+Arrêtez et supprimez la Demo et ses volumes :
 
 ```bash
 cd ~/otel-demo
 docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml down -v
 ```
 
-Le dossier `~/otel-demo` peut être conservé pour rejouer le lab.
+<sub>18</sub> Le dossier `~/otel-demo` peut être conservé pour rejouer le lab.

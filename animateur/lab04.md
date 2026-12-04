@@ -115,6 +115,8 @@ Rejeu intégral sur un environnement neuf (`clt-2`, `srv-2` sous Ubuntu 24.04, t
 - le dossier `~/lab04` n'est pas réutilisé par le lab suivant, la phrase qui l'affirmait est retirée ;
 - la sortie de la comparaison des quatre configurations est produite avec `-o`, qui remplace les retours à la ligne par `\n` : l'exemple est réécrit tel qu'il s'affiche.
 
+Correction du 4 décembre 2026 : les deux premiers points de cette liste sont faux. Le rejeu sur le groupe 0 a montré que le retour en arrière désactive `hostmetrics` avant la dérive, donc le fichier se termine par `exporters: [otlp_grpc/jaeger]`, et que la correction de la ligne `otelcol_batch_timeout` fautive donne `changed=0` dès le premier passage. L'énoncé a été corrigé en conséquence, voir la section « Rejeu du 4 décembre 2026, groupe 0 » plus bas. Les trois points suivants restent valides.
+
 Deux points d'exploitation pour l'animateur :
 
 - **DNS interne en retard sur un environnement neuf.** Pendant une dizaine de minutes, `srv-2` et les serveurs Debian n'ont pas résolu `clt-2.monlab.top`, alors que les serveurs autoritaires de DigitalOcean et le résolveur public répondaient correctement : les résolveurs internes conservaient la réponse négative émise avant la création de l'enregistrement. Les exporters du **collector** échouaient sur `dial tcp: lookup clt-2.monlab.top: no such host`, donc plus aucune métrique ni trace. Contournement utilisé et documenté dans le lab : exporter `CLT_HOST` avec l'adresse privée de `clt-N` avant `ansible-playbook`.
@@ -130,6 +132,21 @@ Les trois écarts corrigés ci-dessus se reproduisent à l'identique :
 - `changed=2` après la suppression de la ligne `otelcol_batch_timeout` fautive ;
 - échec de `ansible otel -a 'command -v otelcol-contrib'` sur `No such file or directory: b'command'`.
 
+Comme pour le groupe 2, les deux premiers points de cette liste ont été invalidés par le rejeu du 4 décembre 2026 sur le groupe 0 : le fichier se termine par `exporters: [otlp_grpc/jaeger]` et la correction de la saisie donne `changed=0`. Seul le troisième point reste valide.
+
 Le DNS interne a répondu correctement cette fois : `clt-5.monlab.top` résolvait depuis `srv-5` dès la fin de `cloud-init`, et depuis les Debian éphémères avant la partie 5. Le retard observé sur le groupe 2 reste donc ponctuel.
 
 Après application de la note de la partie 5, les séries portent bien `instance` et `job` (`instance=srv-5 job=lab4`, `instance=srv4-5 job=backend`, `instance=srv3-5 job=database`), ce qui confirme que l'intégration de `service.name` et `service.instance.id` dans le template rend l'écran du participant conforme à la capture.
+
+## Rejeu du 4 décembre 2026, groupe 0 (clt-0 et srv-0)
+
+Rejeu sur des machines fraîchement reconstruites, démarré à la partie 4 avec `config/lab04/fast-forward-part4.sh` (clone à jour sur `main`, `d01cefc`), puis enchaîné avec la partie 5 et le Cleanup. ansible-core 2.16.3 sur `clt-0`, DNS interne opérationnel depuis les quatre serveurs.
+
+- **Fast-forward** : backends Jaeger 2.23.0 et Prometheus v3.16.0 démarrés, collector 0.165.0 installé sur `srv-0`, premier déploiement en `ok=6 changed=4`, service `active`, `Prometheus Server is Ready.`.
+- **Partie 4** : activation de `hostmetrics` (`changed=2`, handler, `grep -c` à 2, 12 séries `system_cpu.*`), passage sans changement (`ok=5 changed=0`), retour en arrière (`grep -c` à 0), dérive détectée puis corrigée, durée invalide refusée par `validate` (`failed=1`, `ok=4 changed=0`, service `active`, `timeout: 2s` intact), correction de la saisie en `ok=5 changed=0` dès le premier passage.
+- **Partie 5** : création des trois Debian 13 `srv2-0`, `srv3-0`, `srv4-0` dans `vpc-0`, découverte en trois alias, `ping` sur quatre hôtes, quatre configurations déployées (`changed=2` sur `srv-0`, `changed=4` sur chaque Debian), `timeout` à 2, 1, 5 et 10 s, `hostmetrics` absent sur le frontend, séries `system_cpu_load_average_1m` étiquetées `srv-0 [lab4]`, `srv3-0 [backend]`, `srv4-0 [database]`.
+- **Cleanup** : `docker compose down`, purge d'`otelcol-contrib`, suppression du `.deb`, contrôle `absent`, destruction des machines éphémères. `~/lab04` conservé.
+
+Deux attentes de l'énoncé, modifiées le 24 novembre, se révèlent fausses avec la chronologie actuelle de la partie 4 : le retour en arrière désactive `hostmetrics` avant la dérive et le changement refusé. Après la dérive corrigée, le fichier se termine donc par `exporters: [otlp_grpc/jaeger]`, comme l'avait noté le rejeu du 21 novembre, et la correction de la ligne `otelcol_batch_timeout` fautive donne `changed=0`, puisque la configuration invalide n'a jamais été déployée. L'énoncé a été corrigé sur ces points, ainsi que sur les numéros de lignes des diffs, la ligne `# network: {}` du template, les deux lignes `timeout: 2s` du contrôle et le mot « exact » de l'encart du fast-forward.
+
+Le script de rattrapage ne rejoue pas les cinq traces de la partie 3 : l'encart ne doit donc pas promettre un état « exact » de fin de partie 3. Cela reste sans conséquence pour la partie 4, qui n'utilise pas Jaeger. La section Extra, facultative, n'a pas été rejouée.

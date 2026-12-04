@@ -792,7 +792,7 @@ Ouvrez l'interface de Jaeger (`http://$CLT_HOST:16686`) et sélectionnez le serv
 
 > [!TIP]
 >
-> Si vous démarrez directement à cette partie (ou si vous souhaitez remettre votre environnement dans l'état exact de fin de partie 3 : backends démarrés, inventaire, playbook, template et premier déploiement du **collector**), exécutez le script de rattrapage fourni depuis `clt-N` :
+> Si vous démarrez directement à cette partie (ou si vous souhaitez remettre votre environnement dans l'état de fin de partie 3 : backends démarrés, inventaire, playbook, template et premier déploiement du **collector**), exécutez le script de rattrapage fourni depuis `clt-N` :
 
 ```bash
 bash ~/opentelemetry-labs/config/lab04/fast-forward-part4.sh
@@ -814,7 +814,7 @@ flowchart LR
   S3["3. Retour en arriere"] --> R3["changed=2<br/>handler redemarre"]
   S4["4. Derive corrigee<br/>ligne ajoutee a la main"] --> R4["diff, puis Ansible reecrit<br/>source de verite"]
   S5["5. Changement refuse<br/>duree invalide"] --> R5["validate echoue<br/>configuration active conservee"]
-  S6["Correction de la saisie"] --> R6["changed=2<br/>puis changed=0"]
+  S6["Correction de la saisie"] --> R6["changed=0<br/>aucun redemarrage"]
 
   classDef step fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
   classDef ok fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -874,10 +874,11 @@ Le diff montre les lignes que le template ajouterait à la configuration du serv
 +      cpu: {}
 +      load: {}
 +      memory: {}
-@@ -30,6 +36,8 @@
++      # network: {}  # optionnel, voir section Extra
+@@ -40,6 +47,8 @@
 +  otlp_http/prometheus:
 +    metrics_endpoint: http://<CLT_HOST>:9090/api/v1/otlp/v1/metrics
-@@ -37,3 +45,7 @@
+@@ -47,3 +56,7 @@
 +    metrics:
 +      receivers: [hostmetrics]
 +      processors: [memory_limiter, resourcedetection, resource, batch]
@@ -959,10 +960,11 @@ Le diff montre cette fois des lignes retirées, les mêmes qu'à l'ajout :
 -      cpu: {}
 -      load: {}
 -      memory: {}
-@@ -36,8 +30,6 @@
+-      # network: {}  # optionnel, voir section Extra
+@@ -47,8 +40,6 @@
 -  otlp_http/prometheus:
 -    metrics_endpoint: http://<CLT_HOST>:9090/api/v1/otlp/v1/metrics
-@@ -45,7 +37,3 @@
+@@ -56,7 +47,3 @@
 -    metrics:
 -      receivers: [hostmetrics]
 -      processors: [memory_limiter, resourcedetection, resource, batch]
@@ -1002,7 +1004,7 @@ ansible-playbook playbook.yml --check --diff
 <sub>42</sub> Le diff contient la ligne à retirer :
 
 ```diff
-@@ -45,4 +45,3 @@
+@@ -47,4 +47,3 @@
 - # ajouté à la main
 ```
 
@@ -1016,10 +1018,10 @@ ansible-playbook playbook.yml >/dev/null
 ansible otel -a 'tail -1 /etc/otelcol-contrib/config.yaml'
 ```
 
-<sub>43</sub> La ligne a disparu, et le fichier se termine de nouveau par la déclaration du dernier pipeline du template. Les métriques système étant encore activées à ce stade, c'est le pipeline `metrics` :
+<sub>43</sub> La ligne a disparu, et le fichier se termine de nouveau par la dernière ligne du template. Le retour en arrière a désactivé les métriques système : seul le pipeline `traces` reste, et sa dernière ligne déclare l'exporter :
 
 ```text
-      exporters: [otlp_http/prometheus]
+      exporters: [otlp_grpc/jaeger]
 ```
 
 Ansible est la source de vérité : une modification manuelle est écrasée au passage suivant. C'est ce qui rend un parc prévisible, et c'est aussi pourquoi une urgence se règle en modifiant le template, pas le serveur.
@@ -1056,7 +1058,7 @@ ansible otel -a 'systemctl is-active otelcol-contrib'
 ansible otel -a 'grep -n timeout /etc/otelcol-contrib/config.yaml'
 ```
 
-Les commandes affichent `active` et une ligne `timeout: 2s`.
+Les commandes affichent `active` et deux lignes `timeout: 2s`, celles des processors `resourcedetection` et `batch`.
 
 <sub>46</sub> Corrigez l'erreur en supprimant la ligne fautive, puis relancez :
 
@@ -1068,13 +1070,13 @@ sed -i '/otelcol_batch_timeout/d' host_vars/$SRV_HOST.yml
 ansible-playbook playbook.yml | grep -A2 'PLAY RECAP'
 ```
 
-Le résumé indique `failed=0` et `changed=2`. Le fichier est bien redéployé : la suppression de la ligne fautive retire aussi la valeur `hostmetrics` devenue `false`, donc la configuration générée change par rapport à celle qui tourne, et le service redémarre :
+Le résumé indique `failed=0` et `changed=0` : la configuration générée est identique à celle qui tourne déjà, puisque la valeur invalide n'a jamais été déployée. Le service n'a pas besoin de redémarrer :
 
 ```text
-srv-N.monlab.top           : ok=6    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+srv-N.monlab.top           : ok=5    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-<sub>47</sub> Pour retrouver un `changed=0`, relancez une seconde fois le playbook : le fichier est alors déjà conforme au template.
+<sub>47</sub> Relancez une seconde fois le playbook : il confirme `changed=0`, le fichier est déjà conforme au template.
 
 > [!NOTE]
 >

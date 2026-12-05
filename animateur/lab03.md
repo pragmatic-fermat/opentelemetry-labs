@@ -36,6 +36,23 @@ Résultats conformes au texte :
 - ressource `OpenTelemetryCollector` prête, un Deployment et trois Services créés ;
 - cleanup : releases, espaces de noms et cluster supprimés, `docker compose down -v` sur `srv-0`, ports 8080, 4318, 9428 et 16686 libres sur les deux machines.
 
+## Rejeu du 5 décembre 2026
+
+Le lab a été rejoué intégralement sur `clt-0` et `srv-0`, reconstruites le matin même par Terraform Cloud (groupe 0 d'un apply à 7 groupes). Parcours complet : cluster KinD, Gateway API v1.7.0 et Traefik, deux applications, backends Compose, gateway, agent, Fluent Bit, requêtes LogsQL, operator, auto-instrumentation, les deux exercices `Extra`, puis cleanup. Toutes les sorties attendues ont été obtenues, y compris `crd=10`, 5 traces `k8s-gateway`, les attributs `k8s.*` sur `k8s-agent` et leur absence sur `k8s-gateway`, les 4 lignes de `stats` à 10, les deux namespaces dans les traces, `lab3` après l'extra 1 et la ressource `OpenTelemetryCollector` prête.
+
+Cinq corrections ont été apportées à la suite de ce rejeu :
+
+- **Affichage des schémas Mermaid** : deux frontmatters YAML contenaient un titre avec un deux-points non protégé (`title: Modèle d'architecture OpenTelemetry : Agent to Gateway` et `title: Architecture du lab 3 : ...`). GitHub renvoyait « Unable to render rich display, bad indentation of a mapping entry (1:44) ». Les titres sont maintenant entre guillemets, ce qui les rend valides pour le parseur YAML de Mermaid.
+- **Libellés du schéma de la partie 3** : trois nœuds (`AG`, `GW`, `FB`) avaient des libellés entre crochets contenant des parenthèses sans guillemets, par exemple `AG[otel-agent<br/>(DaemonSet)]`. Mermaid interprétait la parenthèse comme une forme de nœud et refusait le schéma (« Parse error on line 12 ... got 'PS' »). Les libellés sont maintenant entre guillemets. Les huit diagrammes du lab ont été validés avec `js-yaml` pour le frontmatter et rendus en SVG avec `mermaid-cli` 11.4.2.
+- **Épinglage du chart Traefik** : `helm install traefik` n'avait pas de `--version` et installait la dernière version disponible (43.1.0, image v3.8.0), alors que le tableau annonçait 42.4.1 / 3.7.19. La commande porte désormais `--version 42.4.1`. Le rejeu avec cette version donne bien l'image `v3.7.19`, quatre pods Traefik dont un sur le control-plane, une `Gateway` programmée et les deux applications qui répondent.
+- **Tableau des versions** : la ligne de l'image du collector disait « 0.163.2 (version du chart) », ce qui laissait croire que 0.163.2 était la version du chart alors que celui-ci est en 0.179.1. Elle précise désormais « image par défaut du chart ».
+- **Extra 1** : `rollout status` ne suivait que `frontend` alors que les deux déploiements étaient redémarrés, et la sortie annoncée était une seule ligne. Pendant la suppression de l'ancien pod, la commande `jsonpath` en affiche deux : le texte attend désormais les deux déploiements et un encart explique la double ligne.
+
+Points d'attention relevés sans modification du lab :
+
+- `kubectl get endpoints` affiche l'avertissement de dépréciation de l'API `v1 Endpoints` sur Kubernetes 1.37.2 (`use discovery.k8s.io/v1 EndpointSlice`). La commande reste fonctionnelle et la colonne `ENDPOINTS` est toujours présente ; à basculer vers `endpointslice` lors d'une prochaine révision, avec un sélecteur sur `kubernetes.io/service-name`.
+- Les labs 10 et 11 ont exactement le même défaut de frontmatter Mermaid (trois titres dans le lab 10, deux dans le lab 11). Ils n'ont pas été modifiés ici, la consigne limite la branche aux fichiers du lab 3 ; le point est signalé dans la pull request.
+
 ## Points d'attention
 
 - Gateway API : le mot « gateway » désigne deux choses dans le lab. Le lab distingue explicitement la `Gateway` de Kubernetes (trafic web) de la gateway OpenTelemetry (télémétrie). Cette distinction est une remarque de revue, à ne pas perdre.

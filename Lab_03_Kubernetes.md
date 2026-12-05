@@ -45,7 +45,7 @@ Dans une architecture Kubernetes, OpenTelemetry recommande une répartition en d
 
 ```mermaid
 ---
-title: Modèle d'architecture OpenTelemetry : Agent to Gateway
+title: "Modèle d'architecture OpenTelemetry : Agent to Gateway"
 ---
 flowchart LR
   subgraph Node1["Nœud de calcul 1"]
@@ -98,7 +98,7 @@ Pour éviter toute ambiguïté dans la lecture de ce lab, plusieurs notions port
 | Gateway API | v1.7.0 |
 | Traefik (chart / image) | 42.4.1 / 3.7.19 |
 | Chart Helm `opentelemetry-collector` | 0.179.1 |
-| Image du **collector** (distribution `otelcol-contrib`) | 0.163.2 (version du chart) |
+| Image du **collector** (distribution `otelcol-contrib`) | 0.163.2 (image par défaut du chart) |
 | Chart Helm `opentelemetry-operator` | 0.129.1 |
 | Image de l'**operator** | 0.162.0 |
 | Image d'auto-instrumentation Node.js | 0.82.0-1 |
@@ -127,7 +127,7 @@ Les applications passent par la Gateway API du cluster, publiée sur le port `TC
 
 ```mermaid
 ---
-title: Architecture du lab 3 : les 4 nœuds, les agents et la gateway
+title: "Architecture du lab 3 : les 4 nœuds, les agents et la gateway"
 ---
 flowchart TB
   subgraph CLT["Machine cliente clt-N (Cluster KinD 4 nœuds)"]
@@ -339,9 +339,11 @@ tolerations:
     operator: Exists
     effect: NoSchedule
 EOF
-helm install traefik traefik/traefik -n traefik --create-namespace \
+helm install traefik traefik/traefik --version 42.4.1 -n traefik --create-namespace \
   -f traefik-values.yaml --wait
 ```
+
+L'option `--version` épingle le chart à la version du tableau de [l'environnement](#environnement), ce qui fixe du même coup l'image de Traefik.
 
 > [!NOTE]
 >
@@ -746,10 +748,10 @@ flowchart TB
                 A2[frontend-b] --> B2[backend-b]
             end
             subgraph OBS ["observability"]
-                AG[otel-agent<br/>(DaemonSet)] 
-                GW[otel-gateway<br/>(Deployment)]
+                AG["otel-agent<br/>(DaemonSet)"]
+                GW["otel-gateway<br/>(Deployment)"]
             end
-            FB[Fluent-Bit<br/>(DaemonSet)]
+            FB["Fluent-Bit<br/>(DaemonSet)"]
         end
     end
 
@@ -1438,7 +1440,7 @@ Ces attributs sont posés à la création du pod : redémarrez les déploiements
 
 ```bash
 kubectl -n application-a rollout restart deployment/frontend deployment/backend
-kubectl -n application-a rollout status deployment/frontend
+kubectl -n application-a rollout status deployment/frontend deployment/backend
 ```
 
 <sub>79</sub> Contrôlez la variable d'environnement injectée :
@@ -1448,7 +1450,13 @@ kubectl -n application-a get pods -l app=frontend \
   -o jsonpath='{range .items[*].spec.containers[0].env[?(@.name=="OTEL_RESOURCE_ATTRIBUTES")]}{.value}{"\n"}{end}'
 ```
 
-Elle commence maintenant par `deployment.environment.name=lab3,` suivi des attributs `k8s.*` ajoutés par l'**operator**. Générez du trafic et retrouvez l'attribut dans la ressource des traces, dans Jaeger :
+La ligne du nouveau pod commence maintenant par `deployment.environment.name=lab3,` suivi des attributs `k8s.*` ajoutés par l'**operator**.
+
+> [!NOTE]
+>
+> Tant que l'ancien pod n'est pas supprimé, la commande affiche deux lignes : l'une commence par `deployment.environment.name=lab3`, l'autre en est dépourvue. Relancez-la quelques secondes plus tard pour n'en voir qu'une.
+
+Générez du trafic et retrouvez l'attribut dans la ressource des traces, dans Jaeger :
 
 ```bash
 for i in $(seq 10); do

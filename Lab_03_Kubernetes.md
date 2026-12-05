@@ -343,13 +343,13 @@ helm install traefik traefik/traefik --version 42.4.1 -n traefik --create-namesp
   -f traefik-values.yaml --wait
 ```
 
-L'option `--version` épingle le chart à la version du tableau de [l'environnement](#environnement), ce qui fixe du même coup l'image de Traefik.
+<sub>15</sub> L'option `--version` épingle le chart à la version du tableau de [l'environnement](#environnement), ce qui fixe du même coup l'image de Traefik.
 
 > [!NOTE]
 >
 > Le chart affiche un rappel sur les CRD Gateway API, alors qu'elles viennent d'être installées. C'est un message du chart, sans conséquence ici.
 
-<sub>15</sub> Chaque réglage a son rôle :
+Chaque réglage a son rôle :
 
 - `deployment.kind: DaemonSet` : un pod par nœud, comme une brique d'infrastructure ;
 - `ports.web.hostPort: 80` : le pod prend le port 80 du nœud directement, dans le conteneur. Côté machine, ce port 80 est celui que KinD publie sur `TCP/8080` ;
@@ -358,14 +358,14 @@ L'option `--version` épingle le chart à la version du tableau de [l'environnem
 - `namespacePolicy.from: All` : par défaut, une `Gateway` n'accepte que les routes de son propre espace de noms. Sans ce réglage, les routes de `application-a` et d'`application-b` seraient ignorées ;
 - `tolerations` : le nœud control-plane porte une interdiction (`taint`) qui écarte les pods ordinaires. Or c'est lui qui détient le port publié vers la machine : le pod Traefik doit donc y être toléré.
 
-Vérifiez le résultat :
+<sub>16</sub> Vérifiez le résultat :
 
 ```bash
 kubectl -n traefik get pods -o wide
 kubectl get gatewayclass,gateway -n traefik
 ```
 
-<sub>16</sub> Le DaemonSet a quatre pods, dont un sur `cluster-control-plane` :
+Le DaemonSet a quatre pods, dont un sur `cluster-control-plane` :
 
 ```text
 NAME            READY   STATUS    RESTARTS   AGE   NODE
@@ -375,7 +375,7 @@ traefik-khs6m   1/1     Running   0          19s   cluster-worker3
 traefik-rl52k   1/1     Running   0          19s   cluster-worker2
 ```
 
-Le chart a créé la `GatewayClass traefik` et la `Gateway traefik-gateway` :
+<sub>17</sub> Le chart a créé la `GatewayClass traefik` et la `Gateway traefik-gateway` :
 
 ```text
 NAME                                             CONTROLLER                      ACCEPTED   AGE
@@ -391,30 +391,30 @@ gateway.gateway.networking.k8s.io/traefik-gateway   traefik             True    
 
 ### Comprendre `INGRESS_HOST`
 
-<sub>17</sub> Une `HTTPRoute` route les requêtes selon le nom d'hôte demandé : la route de l'application A ne répond que si la requête porte l'en-tête `Host: app-a.<INGRESS_HOST>`, celle de l'application B seulement pour `app-b.<INGRESS_HOST>`. Une même adresse IP sert ainsi plusieurs services, séparés par le nom.
+Une `HTTPRoute` route les requêtes selon le nom d'hôte demandé : la route de l'application A ne répond que si la requête porte l'en-tête `Host: app-a.<INGRESS_HOST>`, celle de l'application B seulement pour `app-b.<INGRESS_HOST>`. Une même adresse IP sert ainsi plusieurs services, séparés par le nom.
 
-Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. La fonction d'aide le calcule à partir de l'adresse publique de la machine :
+<sub>18</sub> Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. La fonction d'aide le calcule à partir de l'adresse publique de la machine :
 
 ```bash
 source helpers.sh
 echo $INGRESS_HOST $SRV_HOST
 ```
 
-<sub>18</sub> On obtient deux noms de la forme :
+On obtient deux noms de la forme :
 
 ```text
 178-62-255-117.sslip.io srv-0.monlab.top
 ```
 
-Les fonctions `appA` et `appB` de `helpers.sh` appellent la `Gateway` par `http://localhost:8080` avec le bon en-tête `Host`, ce qui évite de dépendre de la résolution DNS de sslip.io. Les fonctions `jaeger` et `vlogs`, elles, interrogent les backends de `srv-N` sur `$SRV_HOST`. Rechargez ces fonctions avec `source ~/lab03/helpers.sh` dans chaque nouveau terminal.
+<sub>19</sub> Les fonctions `appA` et `appB` de `helpers.sh` appellent la `Gateway` par `http://localhost:8080` avec le bon en-tête `Host`, ce qui évite de dépendre de la résolution DNS de sslip.io. Les fonctions `jaeger` et `vlogs`, elles, interrogent les backends de `srv-N` sur `$SRV_HOST`. Rechargez ces fonctions avec `source ~/lab03/helpers.sh` dans chaque nouveau terminal.
 
 ### Déployer les deux applications
 
-<sub>19</sub> Le dossier contient trois manifestes Kubernetes : `namespaces.yaml` (les espaces de noms `observability`, `application-a` et `application-b`), `app-a.yaml` et `app-b.yaml`.
+Le dossier contient trois manifestes Kubernetes : `namespaces.yaml` (les espaces de noms `observability`, `application-a` et `application-b`), `app-a.yaml` et `app-b.yaml`.
 
-Les deux applications sont volontairement identiques : même image, même code, mêmes deux services `frontend` et `backend`. Seuls changent l'espace de noms et le nom d'hôte. C'est la situation d'une plateforme qui héberge plusieurs équipes, et c'est ce qui permettra de vérifier que le namespace voyage bien avec les données.
+<sub>20</sub> Les deux applications sont volontairement identiques : même image, même code, mêmes deux services `frontend` et `backend`. Seuls changent l'espace de noms et le nom d'hôte. C'est la situation d'une plateforme qui héberge plusieurs équipes, et c'est ce qui permettra de vérifier que le namespace voyage bien avec les données.
 
-<sub>20</sub> Le schéma suivant illustre le routage du trafic HTTP à travers Traefik et les `HTTPRoute` vers les services de chaque application :
+Le schéma suivant illustre le routage du trafic HTTP à travers Traefik et les `HTTPRoute` vers les services de chaque application :
 
 ```mermaid
 ---
@@ -447,9 +447,9 @@ flowchart LR
   class SvcFB,PodFB,SvcBB,PodBB appb
 ```
 
-Chaque application est écrite en JavaScript et tient dans un ConfigMap : les pods l'exécutent avec l'image `node:22.23.5-slim`, sans aucune bibliothèque OpenTelemetry dans un premier temps. Chaque service écoute sur le port `8080` dans son pod, derrière un Service Kubernetes sur le port 80. Le frontend journalise chaque requête reçue (`console.log`) et appelle le backend sur les chemins qui commencent par `/api`.
+<sub>21</sub> Chaque application est écrite en JavaScript et tient dans un ConfigMap : les pods l'exécutent avec l'image `node:22.23.5-slim`, sans aucune bibliothèque OpenTelemetry dans un premier temps. Chaque service écoute sur le port `8080` dans son pod, derrière un Service Kubernetes sur le port 80. Le frontend journalise chaque requête reçue (`console.log`) et appelle le backend sur les chemins qui commencent par `/api`.
 
-<sub>21</sub> Les deux manifestes applicatifs déclarent une `HTTPRoute` et contiennent le texte `INGRESS_HOST`, que `sed` remplace par votre nom avant l'envoi au cluster :
+Les deux manifestes applicatifs déclarent une `HTTPRoute` et contiennent le texte `INGRESS_HOST`, que `sed` remplace par votre nom avant l'envoi au cluster :
 
 ```bash
 kubectl apply -f namespaces.yaml
@@ -459,14 +459,14 @@ kubectl -n application-a rollout status deployment/frontend deployment/backend
 kubectl -n application-b rollout status deployment/frontend deployment/backend
 ```
 
-Regardez où sont les pods ; ils se répartissent sur les workers, pas sur le control-plane, et les deux applications cohabitent :
+<sub>22</sub> Regardez où sont les pods ; ils se répartissent sur les workers, pas sur le control-plane, et les deux applications cohabitent :
 
 ```bash
 kubectl -n application-a get pods -o wide
 kubectl -n application-b get pods -o wide
 ```
 
-<sub>22</sub> On obtient par exemple :
+On obtient par exemple :
 
 ```text
 NAME                        READY   STATUS    RESTARTS   AGE   IP           NODE
@@ -474,24 +474,24 @@ backend-6bc7bd9b8d-4ftph    1/1     Running   0          8s    10.244.2.3   clus
 frontend-7cd9b8f4d7-dwpp6   1/1     Running   0          8s    10.244.3.3   cluster-worker2
 ```
 
-Les mêmes noms de pods apparaissent dans `application-a` et dans `application-b`, avec des adresses IP différentes : deux objets Kubernetes distincts, dans deux espaces de noms distincts.
+<sub>23</sub> Les mêmes noms de pods apparaissent dans `application-a` et dans `application-b`, avec des adresses IP différentes : deux objets Kubernetes distincts, dans deux espaces de noms distincts.
 
-<sub>23</sub> Contrôlez que les deux applications répondent, à travers la Gateway API.
+Contrôlez que les deux applications répondent, à travers la Gateway API.
 
-Depuis `clt-N`, vous pouvez utiliser les commandes suivantes :
+<sub>24</sub> Depuis `clt-N`, vous pouvez utiliser les commandes suivantes :
 
 ```bash
 curl -s -H "Host: app-a.$INGRESS_HOST" http://localhost:8080/api/orders
 curl -s -H "Host: app-b.$INGRESS_HOST" http://localhost:8080/api/orders
 ```
 
-<sub>24</sub> Les deux commandes affichent la même réponse JSON, une fois par application :
+Les deux commandes affichent la même réponse JSON, une fois par application :
 
 ```text
 {"from":"frontend","backend":{"from":"backend","path":"/api/orders"}}
 ```
 
-**Pour les participants :** vous pouvez également ouvrir votre navigateur et accéder directement aux applications depuis Internet en utilisant les URLs suivantes :
+<sub>25</sub> **Pour les participants :** vous pouvez également ouvrir votre navigateur et accéder directement aux applications depuis Internet en utilisant les URLs suivantes :
 
 - Application A : `http://app-a.$INGRESS_HOST:8080/`
 - Application B : `http://app-b.$INGRESS_HOST:8080/`
@@ -500,9 +500,9 @@ curl -s -H "Host: app-b.$INGRESS_HOST" http://localhost:8080/api/orders
 >
 > Si vous accédez à `http://$INGRESS_HOST:8080/` (ou directement à l’adresse IP sans le préfixe `app-a.` ou `app-b.`), vous obtiendrez une erreur **404**. C’est normal : la `Gateway` et les `HTTPRoute` ne routent le trafic que lorsque l’en-tête `Host` correspond exactement à `app-a.$INGRESS_HOST` ou `app-b.$INGRESS_HOST`.
 
-<sub>25</sub> (Le nom `$INGRESS_HOST` est calculé par `helpers.sh` et pointe vers `clt-N` via sslip.io.)
+(Le nom `$INGRESS_HOST` est calculé par `helpers.sh` et pointe vers `clt-N` via sslip.io.)
 
-Ce sont exactement ces deux `curl` que les fonctions `appA` et `appB` de `helpers.sh` exécutent ; la suite du lab les emploie pour abréger. Rien ne collecte encore cette activité : les backends arrivent [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway), et l'instrumentation [à la partie 5](#5-loperator-et-lauto-instrumentation).
+<sub>26</sub> Ce sont exactement ces deux `curl` que les fonctions `appA` et `appB` de `helpers.sh` exécutent ; la suite du lab les emploie pour abréger. Rien ne collecte encore cette activité : les backends arrivent [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway), et l'instrumentation [à la partie 5](#5-loperator-et-lauto-instrumentation).
 
 > [!NOTE]
 >
@@ -510,7 +510,7 @@ Ce sont exactement ces deux `curl` que les fonctions `appA` et `appB` de `helper
 
 ## 2. Les backends sur srv-N et la **gateway**
 
-<sub>26</sub> Dans une installation réelle, les backends ne vivent pas dans le cluster qu'ils observent : ils collectent les données de plusieurs clusters et survivent à leur recréation. Vous les installez donc sur `srv-N`, avec Docker Compose, et le cluster les joint par le réseau. Le schéma suivant montre ce chemin, avec la **gateway** dans le cluster et les deux backends sur la machine serveur :
+Dans une installation réelle, les backends ne vivent pas dans le cluster qu'ils observent : ils collectent les données de plusieurs clusters et survivent à leur recréation. Vous les installez donc sur `srv-N`, avec Docker Compose, et le cluster les joint par le réseau. Le schéma suivant montre ce chemin, avec la **gateway** dans le cluster et les deux backends sur la machine serveur :
 
 ```mermaid
 ---
@@ -549,13 +549,13 @@ flowchart LR
 
 ### Démarrer les backends
 
-Le fichier `compose.yaml` du dossier décrit deux services : Jaeger, qui reçoit les traces en OTLP/HTTP sur `TCP/4318` et sert son interface sur `TCP/16686`, et VictoriaLogs, qui reçoit les logs sur `TCP/9428` et sert à la fois l'ingestion, la requête et son interface web. Affichez-le :
+<sub>27</sub> Le fichier `compose.yaml` du dossier décrit deux services : Jaeger, qui reçoit les traces en OTLP/HTTP sur `TCP/4318` et sert son interface sur `TCP/16686`, et VictoriaLogs, qui reçoit les logs sur `TCP/9428` et sert à la fois l'ingestion, la requête et son interface web. Affichez-le :
 
 ```bash
 cat compose.yaml
 ```
 
-<sub>27</sub> Le dépôt des labs est aussi cloné sur `srv-N` : copiez le fichier sur la machine serveur, puis démarrez les deux conteneurs :
+Le dépôt des labs est aussi cloné sur `srv-N` : copiez le fichier sur la machine serveur, puis démarrez les deux conteneurs :
 
 ```bash
 ssh root@$SRV_HOST 'mkdir -p ~/lab03 && cp /root/opentelemetry-labs/config/lab03/compose.yaml ~/lab03/'
@@ -563,21 +563,21 @@ ssh root@$SRV_HOST 'cd ~/lab03 && docker compose up -d'
 ssh root@$SRV_HOST 'cd ~/lab03 && docker compose ps --format "{{.Service}} {{.State}}"'
 ```
 
-On obtient :
+<sub>28</sub> On obtient :
 
 ```text
 jaeger running
 victoria-logs running
 ```
 
-<sub>28</sub> Vérifiez que chaque interface répond :
+Vérifiez que chaque interface répond :
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://$SRV_HOST:16686/
 curl -s -o /dev/null -w '%{http_code}\n' http://$SRV_HOST:9428/health
 ```
 
-On obtient `200` deux fois. Jaeger ne contient encore aucune trace :
+<sub>29</sub> On obtient `200` deux fois. Jaeger ne contient encore aucune trace :
 
 ```bash
 curl -s http://$SRV_HOST:16686/api/v3/services
@@ -587,7 +587,7 @@ curl -s http://$SRV_HOST:16686/api/v3/services
 {"services":[]}
 ```
 
-<sub>29</sub> Ouvrez maintenant Jaeger dans le navigateur, sur `http://$SRV_HOST:16686` : le sélecteur de service ne propose aucun service et le bouton Find Traces ne renvoie rien. C'est l'état de départ du lab : les parties suivantes font apparaître `frontend` et `backend` au fur et à mesure de l'instrumentation.
+Ouvrez maintenant Jaeger dans le navigateur, sur `http://$SRV_HOST:16686` : le sélecteur de service ne propose aucun service et le bouton Find Traces ne renvoie rien. C'est l'état de départ du lab : les parties suivantes font apparaître `frontend` et `backend` au fur et à mesure de l'instrumentation.
 
 ![Interface de Jaeger au démarrage, le sélecteur de service ne propose aucun service](img/lab03-jaeger-vide.png)
 
@@ -597,26 +597,26 @@ curl -s http://$SRV_HOST:16686/api/v3/services
 
 ### Créer la **gateway**
 
-Une **gateway** est un **collector** central, déployé comme un Deployment, qui reçoit les données de plusieurs sources et les envoie aux backends. Vous la déployez avec le chart Helm officiel, puis vous lui ferez recevoir les traces [à la partie 3](#3-le-collector-en-mode-agent) et les logs [à la partie 4](#4-les-logs-des-pods-avec-fluent-bit).
+<sub>30</sub> Une **gateway** est un **collector** central, déployé comme un Deployment, qui reçoit les données de plusieurs sources et les envoie aux backends. Vous la déployez avec le chart Helm officiel, puis vous lui ferez recevoir les traces [à la partie 3](#3-le-collector-en-mode-agent) et les logs [à la partie 4](#4-les-logs-des-pods-avec-fluent-bit).
 
-<sub>30</sub> Ajoutez le dépôt de charts :
+Ajoutez le dépôt de charts :
 
 ```bash
 helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts
 helm repo update
 ```
 
-Le chart se configure par un fichier de valeurs. Le chart n'impose pas d'image par défaut : il faut indiquer la distribution `contrib` et le nom de son exécutable.
+<sub>31</sub> Le chart se configure par un fichier de valeurs. Le chart n'impose pas d'image par défaut : il faut indiquer la distribution `contrib` et le nom de son exécutable.
 
-<sub>31</sub> La configuration du **collector** se place sous la clé `config:` de ce fichier. Le chart la fusionne avec sa configuration par défaut : les dictionnaires sont fusionnés, les listes sont remplacées.
+La configuration du **collector** se place sous la clé `config:` de ce fichier. Le chart la fusionne avec sa configuration par défaut : les dictionnaires sont fusionnés, les listes sont remplacées.
 
-Créez le fichier complet. Il contient deux exporters et deux pipelines :
+<sub>32</sub> Créez le fichier complet. Il contient deux exporters et deux pipelines :
 
 - `otlp_http/jaeger`, vers `http://<srv-N>:4318`, pour les traces ;
 - `otlp_http/victorialogs`, vers `http://<srv-N>:9428/insert/opentelemetry/v1/logs`, pour les logs ;
 - un pipeline `traces` et un pipeline `logs`, chacun avec le receiver `otlp` et les processors `memory_limiter` puis `batch`.
 
-<sub>32</sub> Le délimiteur `EOF` n'est pas entre guillemets ici, volontairement : le shell remplace `$SRV_HOST` par le nom de votre machine serveur pendant la création du fichier.
+Le délimiteur `EOF` n'est pas entre guillemets ici, volontairement : le shell remplace `$SRV_HOST` par le nom de votre machine serveur pendant la création du fichier.
 
 ```bash
 cat > gateway-values.yaml <<EOF
@@ -651,23 +651,23 @@ config:
 EOF
 ```
 
-Avant d'installer, regardez ce que le chart génère à partir de vos valeurs :
+<sub>33</sub> Avant d'installer, regardez ce que le chart génère à partir de vos valeurs :
 
 ```bash
 helm template otel-gateway open-telemetry/opentelemetry-collector --version 0.179.1 \
   -n observability -f gateway-values.yaml | grep -B2 -A60 'relay:'
 ```
 
-<sub>33</sub> Repérez ce que vous n'avez pas écrit : l'extension `health_check`, les receivers par défaut (`zipkin`, `jaeger`...), et le pipeline `metrics`. C'est la fusion du chart avec ses propres valeurs. Les pipelines `traces` et `logs`, eux, viennent de votre fichier : vos listes remplacent celles du chart.
+Repérez ce que vous n'avez pas écrit : l'extension `health_check`, les receivers par défaut (`zipkin`, `jaeger`...), et le pipeline `metrics`. C'est la fusion du chart avec ses propres valeurs. Les pipelines `traces` et `logs`, eux, viennent de votre fichier : vos listes remplacent celles du chart.
 
-Installez ensuite la **gateway** :
+<sub>34</sub> Installez ensuite la **gateway** :
 
 ```bash
 helm upgrade --install otel-gateway open-telemetry/opentelemetry-collector \
   --version 0.179.1 -n observability -f gateway-values.yaml --wait
 ```
 
-<sub>34</sub> Envoyez cinq traces de test depuis un pod temporaire, avec `telemetrygen` :
+Envoyez cinq traces de test depuis un pod temporaire, avec `telemetrygen` :
 
 ```bash
 kubectl -n application-a run tg-gateway --restart=Never --rm -i \
@@ -676,7 +676,7 @@ kubectl -n application-a run tg-gateway --restart=Never --rm -i \
   --otlp-insecure --rate 10 --traces 5 --service k8s-gateway
 ```
 
-Contrôlez le pod de la gateway et le nombre de traces reçues par Jaeger (sur `srv-N`) :
+<sub>35</sub> Contrôlez le pod de la gateway et le nombre de traces reçues par Jaeger (sur `srv-N`) :
 
 ```bash
 kubectl -n observability get pods -l app.kubernetes.io/instance=otel-gateway
@@ -695,19 +695,19 @@ jaeger "/api/v3/traces?query.service_name=k8s-gateway&query.startTimeMin=$(date 
 >
 > Sans cela, les commandes `jaeger`, `vlogs`, `appA` et `appB` ne sont pas définies (« command not found »).
 
-<sub>35</sub> La première commande affiche un pod `otel-gateway-...` à l’état `Running`.
+La première commande affiche un pod `otel-gateway-...` à l’état `Running`.
 
-La seconde doit afficher `5`.
+<sub>36</sub> La seconde doit afficher `5`.
 
-<sub>36</sub> **Si vous obtenez l’erreur :**
+**Si vous obtenez l’erreur :**
 
 ```text
 jq: error (at <stdin>:1): Cannot iterate over null (null)
 ```
 
-Cela signifie que Jaeger n’a encore reçu aucune trace correspondant à la requête.
+<sub>37</sub> Cela signifie que Jaeger n’a encore reçu aucune trace correspondant à la requête.
 
-<sub>37</sub> **Solutions dans ce cas (à exécuter dans l’ordre) :**
+**Solutions dans ce cas (à exécuter dans l’ordre) :**
 
 1. Attendez 10 à 15 secondes et relancez uniquement la commande `jaeger ...` (le premier export après un redémarrage du collector peut prendre un peu de temps).
 2. Vérifiez que Jaeger est bien accessible depuis `clt-N` :
@@ -721,9 +721,9 @@ Cela signifie que Jaeger n’a encore reçu aucune trace correspondant à la req
      | jq '[.result.resourceSpans[].scopeSpans[].spans[].traceId] | unique | length'
    ```
 
-La fonction `jaeger()` fait un simple `curl` vers `http://$SRV_HOST:16686$1`. Si la fenêtre temporelle est trop restrictive ou si le premier export est en cours, `jq` reçoit `null` et échoue.
+<sub>38</sub> La fonction `jaeger()` fait un simple `curl` vers `http://$SRV_HOST:16686$1`. Si la fenêtre temporelle est trop restrictive ou si le premier export est en cours, `jq` reçoit `null` et échoue.
 
-<sub>38</sub> Les traces générées dans le cluster sont donc arrivées dans un backend extérieur, sans aucune publication de port sur le cluster : c'est la **gateway** qui sort.
+Les traces générées dans le cluster sont donc arrivées dans un backend extérieur, sans aucune publication de port sur le cluster : c'est la **gateway** qui sort.
 
 > [!NOTE]
 >
@@ -731,7 +731,7 @@ La fonction `jaeger()` fait un simple `curl` vers `http://$SRV_HOST:16686$1`. Si
 
 ## 3. Le **collector** en mode **agent**
 
-Le schéma suivant montre l’architecture mise en place dans cette partie :
+<sub>39</sub> Le schéma suivant montre l’architecture mise en place dans cette partie :
 
 ```mermaid
 ---
@@ -774,15 +774,15 @@ flowchart TB
     class J,VL backend
 ```
 
-<sub>39</sub> Un **agent** est un **collector** déployé comme un DaemonSet : un pod par nœud, proche des applications. Il enrichit les données avec les métadonnées Kubernetes (`k8s.*`), puis les transmet à la **gateway OpenTelemetry** (le **collector** central installé [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway)). Ce n'est pas la `Gateway` de la Gateway API de [la partie 1](#1-préparer-le-cluster-et-les-applications), qui route le trafic web : l'**agent** ne parle qu'OTLP, vers un autre **collector**.
+Un **agent** est un **collector** déployé comme un DaemonSet : un pod par nœud, proche des applications. Il enrichit les données avec les métadonnées Kubernetes (`k8s.*`), puis les transmet à la **gateway OpenTelemetry** (le **collector** central installé [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway)). Ce n'est pas la `Gateway` de la Gateway API de [la partie 1](#1-préparer-le-cluster-et-les-applications), qui route le trafic web : l'**agent** ne parle qu'OTLP, vers un autre **collector**.
 
-Le processor `k8s_attributes` interroge l'API Kubernetes pour retrouver, à partir de l'adresse IP du pod émetteur, son nom, son espace de noms, son déploiement et son nœud.
+<sub>40</sub> Le processor `k8s_attributes` interroge l'API Kubernetes pour retrouver, à partir de l'adresse IP du pod émetteur, son nom, son espace de noms, son déploiement et son nœud.
 
-<sub>40</sub> Deux réglages du fichier de valeurs méritent une explication. Le preset `kubernetesAttributes` ajoute au chart le processor `k8s_attributes` et les droits RBAC dont il a besoin pour lire l'API Kubernetes. Le réglage `service.enabled` crée un Service, que le chart ne crée pas par défaut pour un DaemonSet : en mode **agent**, ce Service est configuré avec `internalTrafficPolicy: Local`, de sorte qu'une application atteint toujours l'**agent** de son propre nœud.
+Deux réglages du fichier de valeurs méritent une explication. Le preset `kubernetesAttributes` ajoute au chart le processor `k8s_attributes` et les droits RBAC dont il a besoin pour lire l'API Kubernetes. Le réglage `service.enabled` crée un Service, que le chart ne crée pas par défaut pour un DaemonSet : en mode **agent**, ce Service est configuré avec `internalTrafficPolicy: Local`, de sorte qu'une application atteint toujours l'**agent** de son propre nœud.
 
-L'**agent** ne collecte ici que les traces. Les logs des pods sont lus par Fluent Bit, [à la partie 4](#4-les-logs-des-pods-avec-fluent-bit), et partent directement à la **gateway**.
+<sub>41</sub> L'**agent** ne collecte ici que les traces. Les logs des pods sont lus par Fluent Bit, [à la partie 4](#4-les-logs-des-pods-avec-fluent-bit), et partent directement à la **gateway**.
 
-<sub>41</sub> Listez vous-même `k8s_attributes` dans le pipeline : sans cela, le preset l'ajoute en première position, avant `memory_limiter`.
+Listez vous-même `k8s_attributes` dans le pipeline : sans cela, le preset l'ajoute en première position, avant `memory_limiter`.
 
 ```bash
 cat > agent-values.yaml <<'EOF'
@@ -817,7 +817,7 @@ config:
 EOF
 ```
 
-Installez l'**agent** :
+<sub>42</sub> Installez l'**agent** :
 
 ```bash
 helm upgrade --install otel-agent open-telemetry/opentelemetry-collector \
@@ -825,9 +825,9 @@ helm upgrade --install otel-agent open-telemetry/opentelemetry-collector \
 kubectl -n observability get daemonset otel-agent-agent
 ```
 
-<sub>42</sub> Le DaemonSet se nomme `otel-agent-agent` : le chart ajoute le suffixe `-agent` en mode daemonset, alors que le Service garde le nom `otel-agent`. Les colonnes `DESIRED` et `READY` sont égales.
+Le DaemonSet se nomme `otel-agent-agent` : le chart ajoute le suffixe `-agent` en mode daemonset, alors que le Service garde le nom `otel-agent`. Les colonnes `DESIRED` et `READY` sont égales.
 
-Regardez où sont ses pods : un par worker, aucun sur le control-plane, qui garde son interdiction.
+<sub>43</sub> Regardez où sont ses pods : un par worker, aucun sur le control-plane, qui garde son interdiction.
 
 ```bash
 kubectl -n observability get pods -l app.kubernetes.io/instance=otel-agent -o wide
@@ -840,7 +840,7 @@ otel-agent-agent-…  1/1     Running   0          20s   10.244.2.5   cluster-wo
 otel-agent-agent-…  1/1     Running   0          20s   10.244.3.5   cluster-worker3
 ```
 
-<sub>43</sub> Contrôlez que le compte de service de l'**agent** peut lire les pods de tous les espaces de noms, ce qui est la condition de l'enrichissement :
+Contrôlez que le compte de service de l'**agent** peut lire les pods de tous les espaces de noms, ce qui est la condition de l'enrichissement :
 
 ```bash
 kubectl get clusterrolebinding | grep otel-agent
@@ -851,7 +851,7 @@ NAME         ROLE                    AGE
 otel-agent   ClusterRole/otel-agent  20s
 ```
 
-Envoyez des traces de test à l'**agent**, cette fois, et non à la **gateway** :
+<sub>44</sub> Envoyez des traces de test à l'**agent**, cette fois, et non à la **gateway** :
 
 ```bash
 kubectl -n application-a run tg-agent --restart=Never --rm -i \
@@ -860,14 +860,14 @@ kubectl -n application-a run tg-agent --restart=Never --rm -i \
   --otlp-insecure --rate 10 --traces 5 --service k8s-agent
 ```
 
-<sub>44</sub> `telemetrygen` ne connaît pas Kubernetes : il produit des spans avec le strict minimum, sans savoir dans quel pod il s'exécute. C'est le processor `k8s_attributes` de l'**agent** qui complète la ressource de ces spans, en interrogeant l'API Kubernetes à partir de l'adresse IP d'où la connexion est arrivée. Les attributs n'existaient donc pas dans les données émises, et ils apparaissent grâce à l'**agent** :
+`telemetrygen` ne connaît pas Kubernetes : il produit des spans avec le strict minimum, sans savoir dans quel pod il s'exécute. C'est le processor `k8s_attributes` de l'**agent** qui complète la ressource de ces spans, en interrogeant l'API Kubernetes à partir de l'adresse IP d'où la connexion est arrivée. Les attributs n'existaient donc pas dans les données émises, et ils apparaissent grâce à l'**agent** :
 
 ```bash
 jaeger "/api/v3/traces?query.service_name=k8s-agent&query.startTimeMin=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key | startswith("k8s.")) | "\(.key)=\(.value.stringValue)"] | unique | .[]'
 ```
 
-La commande affiche notamment :
+<sub>45</sub> La commande affiche notamment :
 
 ```text
 k8s.namespace.name=application-a
@@ -875,15 +875,15 @@ k8s.node.name=cluster-worker2
 k8s.pod.name=tg-agent
 ```
 
-<sub>45</sub> Comparez avec les traces `k8s-gateway` envoyées directement à la **gateway** [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway), qui n'ont pas ces attributs : la même requête, avec `query.service_name=k8s-gateway`, n'affiche aucune ligne `k8s.`. L'enrichissement vient bien de l'**agent**.
+Comparez avec les traces `k8s-gateway` envoyées directement à la **gateway** [à la partie 2](#2-les-backends-sur-srv-n-et-la-gateway), qui n'ont pas ces attributs : la même requête, avec `query.service_name=k8s-gateway`, n'affiche aucune ligne `k8s.`. L'enrichissement vient bien de l'**agent**.
 
 ## 4. Les logs des pods avec Fluent Bit
 
-Les logs d'un pod ne sont pas dans le pod : le runtime les écrit dans un fichier, sur le disque de son nœud, sous `/var/log/containers/`. Une **gateway** centralisée ne peut pas les lire, puisqu'elle ne voit pas ce disque. Il faut donc un pod par nœud, avec un accès au dossier des nœuds : un DaemonSet.
+<sub>46</sub> Les logs d'un pod ne sont pas dans le pod : le runtime les écrit dans un fichier, sur le disque de son nœud, sous `/var/log/containers/`. Une **gateway** centralisée ne peut pas les lire, puisqu'elle ne voit pas ce disque. Il faut donc un pod par nœud, avec un accès au dossier des nœuds : un DaemonSet.
 
-<sub>46</sub> Deux familles d'outils remplissent ce rôle. Le chart du **collector** propose un preset `logsCollection`, qui monte `/var/log/pods` dans l'**agent** et ajoute un receiver `file_log` capable de lire ces fichiers. Fluent Bit est l'autre réponse, et la plus répandue dans les clusters Kubernetes : c'est un agent de collecte de logs indépendant d'OpenTelemetry, qui parle OTLP depuis sa version 3. Vous retenez Fluent Bit ici, pour deux raisons : il est souvent déjà déployé, et il décharge l'**agent** du travail de lecture des fichiers. La suite du pipeline reste identique, un export OTLP vers la **gateway**.
+Deux familles d'outils remplissent ce rôle. Le chart du **collector** propose un preset `logsCollection`, qui monte `/var/log/pods` dans l'**agent** et ajoute un receiver `file_log` capable de lire ces fichiers. Fluent Bit est l'autre réponse, et la plus répandue dans les clusters Kubernetes : c'est un agent de collecte de logs indépendant d'OpenTelemetry, qui parle OTLP depuis sa version 3. Vous retenez Fluent Bit ici, pour deux raisons : il est souvent déjà déployé, et il décharge l'**agent** du travail de lecture des fichiers. La suite du pipeline reste identique, un export OTLP vers la **gateway**.
 
-Le schéma suivant montre le chemin d'un log, du fichier du nœud à VictoriaLogs :
+<sub>47</sub> Le schéma suivant montre le chemin d'un log, du fichier du nœud à VictoriaLogs :
 
 ```mermaid
 ---
@@ -920,7 +920,7 @@ flowchart LR
   class VL,UI backend
 ```
 
-<sub>47</sub> Trois points se lisent sur ce schéma :
+Trois points se lisent sur ce schéma :
 
 - le log est **lu sur le disque du nœud**, par le pod de Fluent Bit qui tourne sur ce nœud : c'est ce qui impose un DaemonSet ;
 - Fluent Bit ajoute les métadonnées du conteneur, puis envoie à la **gateway** en OTLP/HTTP, sur le port `4318` du Service ;
@@ -928,9 +928,9 @@ flowchart LR
 
 ### Installer Fluent Bit
 
-Le chart officiel de Fluent Bit lit déjà `/var/log/containers/*.log` et applique le filtre `kubernetes`, qui retrouve l'espace de noms, le pod, le conteneur et le nœud à partir du nom du fichier. Il reste à restreindre la collecte aux deux applications, à renommer ces champs au format des conventions OpenTelemetry (`k8s.*`) et à déclarer l'export OTLP.
+<sub>48</sub> Le chart officiel de Fluent Bit lit déjà `/var/log/containers/*.log` et applique le filtre `kubernetes`, qui retrouve l'espace de noms, le pod, le conteneur et le nœud à partir du nom du fichier. Il reste à restreindre la collecte aux deux applications, à renommer ces champs au format des conventions OpenTelemetry (`k8s.*`) et à déclarer l'export OTLP.
 
-<sub>48</sub> Créez le fichier de valeurs :
+Créez le fichier de valeurs :
 
 ```bash
 helm repo add fluent https://fluent.github.io/helm-charts
@@ -987,17 +987,17 @@ config:
 EOF
 ```
 
-Les filtres s'enchaînent dans cet ordre :
+<sub>49</sub> Les filtres s'enchaînent dans cet ordre :
 
 - `kubernetes` ajoute un dictionnaire `kubernetes` au message, avec les métadonnées du conteneur ;
 - `nest` fait remonter les clés de ce dictionnaire à la racine du message, préfixées par `kubernetes.` : Fluent Bit ne sait renommer que des clés de premier niveau ;
 - `modify` renomme ces clés au format `k8s.*` attendu par la suite du pipeline.
 
-<sub>49</sub> L'input `tail` ne lit que les fichiers dont le nom contient `_application-`, c'est-à-dire les pods de `application-a` et d'`application-b`. Sans cette restriction, Fluent Bit collecterait aussi ses propres logs : chaque ligne qu'il écrit serait relue, renvoyée, puis relue encore, et les messages des applications se perdraient dans ce bruit.
+L'input `tail` ne lit que les fichiers dont le nom contient `_application-`, c'est-à-dire les pods de `application-a` et d'`application-b`. Sans cette restriction, Fluent Bit collecterait aussi ses propres logs : chaque ligne qu'il écrit serait relue, renvoyée, puis relue encore, et les messages des applications se perdraient dans ce bruit.
 
-Dans l'output, `logs_body_key log` place la ligne applicative dans le corps de l'enregistrement OTLP, ce qui donne un message lisible dans VictoriaLogs, et `logs_body_key_attributes true` conserve les autres champs comme attributs.
+<sub>50</sub> Dans l'output, `logs_body_key log` place la ligne applicative dans le corps de l'enregistrement OTLP, ce qui donne un message lisible dans VictoriaLogs, et `logs_body_key_attributes true` conserve les autres champs comme attributs.
 
-<sub>50</sub> Installez Fluent Bit :
+Installez Fluent Bit :
 
 ```bash
 helm upgrade --install fluent-bit fluent/fluent-bit --version 0.58.3 \
@@ -1006,7 +1006,7 @@ kubectl -n observability get daemonset fluent-bit
 kubectl -n observability get pods -l app.kubernetes.io/name=fluent-bit -o wide
 ```
 
-Le DaemonSet a un pod par worker :
+<sub>51</sub> Le DaemonSet a un pod par worker :
 
 ```text
 NAME              READY   STATUS    RESTARTS   AGE   IP           NODE
@@ -1021,7 +1021,7 @@ fluent-bit-hw4lp  1/1     Running   0          25s   10.244.3.6   cluster-worker
 
 ### Générer du trafic et interroger VictoriaLogs
 
-<sub>51</sub> Le frontend journalise chaque requête. Générez du trafic dans les deux applications, avec les deux `curl` du début, bouclés :
+Le frontend journalise chaque requête. Générez du trafic dans les deux applications, avec les deux `curl` du début, bouclés :
 
 ```bash
 for i in $(seq 10); do
@@ -1032,9 +1032,9 @@ for i in $(seq 10); do
 done
 ```
 
-Interrogez ensuite VictoriaLogs par son API, sans passer par l'interface, pour vérifier que les logs sont bien arrivés. Le champ `_msg` contient le message, et les attributs Kubernetes sont devenus des champs à part entière.
+<sub>52</sub> Interrogez ensuite VictoriaLogs par son API, sans passer par l'interface, pour vérifier que les logs sont bien arrivés. Le champ `_msg` contient le message, et les attributs Kubernetes sont devenus des champs à part entière.
 
-<sub>52</sub> **Important :** la fonction `vlogs` attend uniquement la requête LogsQL. Il ne faut **pas** mettre le chemin `/select/logsql/query` dans l’argument.
+**Important :** la fonction `vlogs` attend uniquement la requête LogsQL. Il ne faut **pas** mettre le chemin `/select/logsql/query` dans l’argument.
 
 ```bash
 # Bonne commande
@@ -1044,34 +1044,34 @@ vlogs 'k8s.namespace.name:*'
 vlogs '/select/logsql/query?query=k8s.namespace.name%3A*&limit=3'
 ```
 
-On obtient des lignes JSON, une par entrée de log :
+<sub>53</sub> On obtient des lignes JSON, une par entrée de log :
 
 ```json
 {"_msg":"GET /api/orders","_time":"2026-11-21T18:16:01Z","k8s.container.name":"frontend","k8s.namespace.name":"application-a","k8s.node.name":"cluster-worker","k8s.pod.name":"frontend-7cd9b8f4d7-dwpp6",...}
 {"_msg":"GET /api/orders","_time":"2026-11-21T18:16:02Z","k8s.container.name":"frontend","k8s.namespace.name":"application-b","k8s.node.name":"cluster-worker2","k8s.pod.name":"frontend-84d7c6f9b5-xl2mq",...}
 ```
 
-<sub>53</sub> Trois champs méritent l'attention : `_msg` (le message applicatif), `_time` (l'horodatage), et les attributs `k8s.*` insérés par Fluent Bit. Dans VictoriaLogs, ces champs font partie intégrante du record de log lui-même, plutôt que d'être cantonnés à des stream labels : ils sont automatiquement indexés et interrogeables à l'identique, sans configuration préalable de schéma.
+Trois champs méritent l'attention : `_msg` (le message applicatif), `_time` (l'horodatage), et les attributs `k8s.*` insérés par Fluent Bit. Dans VictoriaLogs, ces champs font partie intégrante du record de log lui-même, plutôt que d'être cantonnés à des stream labels : ils sont automatiquement indexés et interrogeables à l'identique, sans configuration préalable de schéma.
 
 > [!NOTE]
 >
 > Les autres métadonnées du filtre `kubernetes` (identifiant du conteneur, image, labels, adresse IP du pod) restent dans l'enregistrement, préfixées par `kubernetes.` : seules les quatre clés renommées par `modify` portent le format `k8s.*`. Ces champs apparaissent dans la liste de vmui et ne gênent pas les requêtes.
 
-Ouvrez maintenant l'interface dans le navigateur, sur `http://$SRV_HOST:9428`. Elle s'appelle `vmui` et sert à la fois à écrire les requêtes et à lire les résultats, avec trois modes d'affichage (`Group`, `Table`, `JSON`).
+<sub>54</sub> Ouvrez maintenant l'interface dans le navigateur, sur `http://$SRV_HOST:9428`. Elle s'appelle `vmui` et sert à la fois à écrire les requêtes et à lire les résultats, avec trois modes d'affichage (`Group`, `Table`, `JSON`).
 
 ![Interface vmui de VictoriaLogs, requête sur les deux namespaces d'application](img/lab03-vlogs-logsql.png)
 
-<sub>54</sub> Le panneau **Stream fields** de gauche reste vide : Fluent Bit transmet ces métadonnées sous forme d'attributs de log au niveau du record, et non comme attributs de ressource, donc VictoriaLogs n'affiche aucun stream label prédéfini. La différence avec Loki est notable : dans Loki, chaque requête exige obligatoirement un sélecteur de labels en point d'entrée (`{job="...", namespace="..."}`). Avec VictoriaLogs, chaque champ d'un log record est directement indexé : on filtre n'importe quel attribut `k8s.*` par son nom dans la requête LogsQL, sans devoir renseigner un stream label au préalable.
+Le panneau **Stream fields** de gauche reste vide : Fluent Bit transmet ces métadonnées sous forme d'attributs de log au niveau du record, et non comme attributs de ressource, donc VictoriaLogs n'affiche aucun stream label prédéfini. La différence avec Loki est notable : dans Loki, chaque requête exige obligatoirement un sélecteur de labels en point d'entrée (`{job="...", namespace="..."}`). Avec VictoriaLogs, chaque champ d'un log record est directement indexé : on filtre n'importe quel attribut `k8s.*` par son nom dans la requête LogsQL, sans devoir renseigner un stream label au préalable.
 
-Dans le champ de requête, saisissez successivement les requêtes suivantes. Le langage s'appelle **LogsQL** ; il s'écrit comme une suite de filtres sur des champs, séparés par des espaces, et les valeurs contenant des caractères spéciaux vont entre guillemets.
+<sub>55</sub> Dans le champ de requête, saisissez successivement les requêtes suivantes. Le langage s'appelle **LogsQL** ; il s'écrit comme une suite de filtres sur des champs, séparés par des espaces, et les valeurs contenant des caractères spéciaux vont entre guillemets.
 
-<sub>55</sub> Tous les logs de l'application A :
+Tous les logs de l'application A :
 
 ```text
 k8s.namespace.name:"application-a"
 ```
 
-Pour vérifier que le namespace distingue bien les deux applications, restreignez la requête aux deux namespaces d'application, puis demandez le décompte par namespace et par conteneur :
+<sub>56</sub> Pour vérifier que le namespace distingue bien les deux applications, restreignez la requête aux deux namespaces d'application, puis demandez le décompte par namespace et par conteneur :
 
 ```text
 k8s.namespace.name:in("application-a","application-b") | stats by (k8s.namespace.name, k8s.container.name) count() as lignes
@@ -1084,49 +1084,49 @@ k8s.namespace.name:in("application-a","application-b") | stats by (k8s.namespace
 {"k8s.namespace.name":"application-b","k8s.container.name":"frontend","lignes":"10"}
 ```
 
-<sub>56</sub> Quatre lignes, une par couple application et conteneur, avec des volumes comparables : les deux applications produisent les mêmes messages, et le seul champ qui les sépare est `k8s.namespace.name`. C'est l'attribut que Fluent Bit a ajouté, et sans lui les deux jeux de lignes seraient indiscernables.
+Quatre lignes, une par couple application et conteneur, avec des volumes comparables : les deux applications produisent les mêmes messages, et le seul champ qui les sépare est `k8s.namespace.name`. C'est l'attribut que Fluent Bit a ajouté, et sans lui les deux jeux de lignes seraient indiscernables.
 
 > [!NOTE]
 >
 > La fonction `in(...)` évite d'écrire deux requêtes ; `k8s.namespace.name:application-*` fonctionne aussi, avec un filtre par préfixe.
 
-Uniquement les logs du conteneur `frontend` de l'application A :
+<sub>57</sub> Uniquement les logs du conteneur `frontend` de l'application A :
 
 ```text
 k8s.namespace.name:"application-a" k8s.container.name:"frontend"
 ```
 
-<sub>57</sub> Les logs de l'application B qui contiennent le mot `orders` :
+Les logs de l'application B qui contiennent le mot `orders` :
 
 ```text
 k8s.namespace.name:"application-b" _msg:"orders"
 ```
 
-Les logs d'un seul pod, en filtrant sur son nom, tel qu'il apparaît dans la sortie de `kubectl get pods` :
+<sub>58</sub> Les logs d'un seul pod, en filtrant sur son nom, tel qu'il apparaît dans la sortie de `kubectl get pods` :
 
 ```text
 k8s.pod.name:"frontend-84d7c6f9b5-xl2mq"
 ```
 
-<sub>58</sub> Le nombre de lignes par conteneur et par application, trié du plus bavard au moins bavard :
+Le nombre de lignes par conteneur et par application, trié du plus bavard au moins bavard :
 
 ```text
 k8s.namespace.name:* | stats by (k8s.namespace.name, k8s.container.name) count() as lignes | sort by (lignes desc)
 ```
 
-Les erreurs des cinq dernières minutes, avec le filtre temporel :
+<sub>59</sub> Les erreurs des cinq dernières minutes, avec le filtre temporel :
 
 ```text
 _time:5m k8s.namespace.name:* severity_text:"ERROR"
 ```
 
-<sub>59</sub> Cette dernière requête ne renvoie rien, et c'est normal : Fluent Bit ne devine pas le niveau de sévérité d'une ligne de texte brut, il transmet `severity_text` avec la valeur `Unspecified`. Le filtre temporel, lui, fonctionne : `_time:5m` restreint la recherche aux cinq dernières minutes.
+Cette dernière requête ne renvoie rien, et c'est normal : Fluent Bit ne devine pas le niveau de sévérité d'une ligne de texte brut, il transmet `severity_text` avec la valeur `Unspecified`. Le filtre temporel, lui, fonctionne : `_time:5m` restreint la recherche aux cinq dernières minutes.
 
 > [!NOTE]
 >
 > LogsQL et LogQL, le langage de Loki, se ressemblent par leurs filtres, mais ne cherchent pas au même endroit. En LogQL, on part d'un sélecteur de labels, comme `{service_name="shop"}`, puis on filtre le texte avec `|=` pour une chaîne et `|~` pour une expression régulière. En LogsQL, un mot seul ne cherche que dans le message : `orders` trouve les lignes dont `_msg` contient ce mot, mais ne fouille pas les attributs, et il faut les nommer pour les interroger, comme `k8s.pod.name:"..."`. LogQL est employé [au lab 7](Lab_07_Instrumentation_Manuelle.md), avec Loki et Grafana.
 
-Comparez enfin ce que vous voyez avec [la partie 3](#3-le-collector-en-mode-agent) : les traces portaient `k8s.pod.name`, les logs portent le même champ, avec la même valeur. C'est ce qui permet, dans un outil qui gère les deux signaux, de passer d'une ligne de log au pod qui l'a produite, puis à ses traces. [Le lab 7](Lab_07_Instrumentation_Manuelle.md) montre ce lien dans Grafana ; ici, vous l'observez à la main, ce qui rend le mécanisme plus visible.
+<sub>60</sub> Comparez enfin ce que vous voyez avec [la partie 3](#3-le-collector-en-mode-agent) : les traces portaient `k8s.pod.name`, les logs portent le même champ, avec la même valeur. C'est ce qui permet, dans un outil qui gère les deux signaux, de passer d'une ligne de log au pod qui l'a produite, puis à ses traces. [Le lab 7](Lab_07_Instrumentation_Manuelle.md) montre ce lien dans Grafana ; ici, vous l'observez à la main, ce qui rend le mécanisme plus visible.
 
 > [!NOTE]
 >
@@ -1134,11 +1134,11 @@ Comparez enfin ce que vous voyez avec [la partie 3](#3-le-collector-en-mode-agen
 
 ## 5. L'**operator** et l'auto-instrumentation
 
-<sub>60</sub> L'OpenTelemetry **operator** injecte un **agent** d'instrumentation dans les pods qui portent une annotation, au moment de leur création, sans modifier l'image de l'application.
+L'OpenTelemetry **operator** injecte un **agent** d'instrumentation dans les pods qui portent une annotation, au moment de leur création, sans modifier l'image de l'application.
 
-Pour Node.js, il ajoute un **init container** qui copie la bibliothèque d'instrumentation dans un volume partagé du pod, et il définit les variables d'environnement qui l'activent.
+<sub>61</sub> Pour Node.js, il ajoute un **init container** qui copie la bibliothèque d'instrumentation dans un volume partagé du pod, et il définit les variables d'environnement qui l'activent.
 
-<sub>61</sub> Le schéma suivant montre ce qui se passe au moment de la création d'un pod :
+Le schéma suivant montre ce qui se passe au moment de la création d'un pod :
 
 ```mermaid
 ---
@@ -1176,9 +1176,9 @@ flowchart TB
   class J backend
 ```
 
-L'init container s'exécute avant l'application, écrit la bibliothèque dans le volume puis se termine. Le conteneur de l'application démarre ensuite avec `NODE_OPTIONS=--require /otel-auto-instrumentation-nodejs/autoinstrumentation.js` : Node charge la bibliothèque au démarrage, sans que l'image ni le code ne changent.
+<sub>62</sub> L'init container s'exécute avant l'application, écrit la bibliothèque dans le volume puis se termine. Le conteneur de l'application démarre ensuite avec `NODE_OPTIONS=--require /otel-auto-instrumentation-nodejs/autoinstrumentation.js` : Node charge la bibliothèque au démarrage, sans que l'image ni le code ne changent.
 
-<sub>62</sub> Installez d'abord l'**operator**. Le chart propose par défaut d'utiliser cert-manager pour les certificats de son webhook, ce qui n'est pas installé ici : les deux options `admissionWebhooks` demandent au chart de générer lui-même un certificat. L'attente `--wait` rend la main lorsque les pods de l'**operator** sont prêts.
+Installez d'abord l'**operator**. Le chart propose par défaut d'utiliser cert-manager pour les certificats de son webhook, ce qui n'est pas installé ici : les deux options `admissionWebhooks` demandent au chart de générer lui-même un certificat. L'attente `--wait` rend la main lorsque les pods de l'**operator** sont prêts.
 
 ```bash
 helm upgrade --install operator open-telemetry/opentelemetry-operator \
@@ -1188,13 +1188,13 @@ helm upgrade --install operator open-telemetry/opentelemetry-operator \
   --set manager.image.tag=0.162.0 --wait
 ```
 
-Une fois l'**operator** installé, contrôlez ce qu'il a ajouté au cluster. Un **operator** étend l'API Kubernetes par des types de ressources (`CustomResourceDefinition`, ou CRD) : ici `Instrumentation` et `OpenTelemetryCollector`.
+<sub>63</sub> Une fois l'**operator** installé, contrôlez ce qu'il a ajouté au cluster. Un **operator** étend l'API Kubernetes par des types de ressources (`CustomResourceDefinition`, ou CRD) : ici `Instrumentation` et `OpenTelemetryCollector`.
 
 ```bash
 kubectl get crd | grep opentelemetry.io
 ```
 
-<sub>63</sub> On obtient :
+On obtient :
 
 ```text
 instrumentations.opentelemetry.io          Namespaced   v1alpha1(storage)           2026-11-20T12:35:39Z
@@ -1203,7 +1203,7 @@ opentelemetrycollectors.opentelemetry.io   Namespaced   v1alpha1,v1beta1(storage
 targetallocators.opentelemetry.io          Namespaced   v1alpha1(storage)           2026-11-20T12:35:39Z
 ```
 
-Tant que l'**operator** n'est pas installé, ces types n'existent pas et `kubectl apply` d'une ressource `Instrumentation` échoue sur un type inconnu. C'est pourquoi l'installation précède la suite de cette partie.
+<sub>64</sub> Tant que l'**operator** n'est pas installé, ces types n'existent pas et `kubectl apply` d'une ressource `Instrumentation` échoue sur un type inconnu. C'est pourquoi l'installation précède la suite de cette partie.
 
 > [!NOTE]
 >
@@ -1218,11 +1218,11 @@ kubectl get endpoints -n opentelemetry-operator-system \
   operator-opentelemetry-operator-webhook
 ```
 
-<sub>64</sub> Tant que la colonne `ENDPOINTS` est vide, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
+Tant que la colonne `ENDPOINTS` est vide, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
 
-La ressource `Instrumentation` décrit comment instrumenter : où envoyer les données, quels propagators utiliser, quel échantillonnage (sampling) appliquer et quelle image d'instrumentation injecter.
+<sub>65</sub> La ressource `Instrumentation` décrit comment instrumenter : où envoyer les données, quels propagators utiliser, quel échantillonnage (sampling) appliquer et quelle image d'instrumentation injecter.
 
-<sub>65</sub> L'`Instrumentation` est un objet d'espace de noms : il en faut une par application. Créez la même dans `application-a` et dans `application-b`, avec `sed` plutôt qu'à la main. L'exporter vise l'**agent** en OTLP HTTP (`http://otel-agent.observability.svc.cluster.local:4318`), protocole par défaut du SDK Node.js :
+L'`Instrumentation` est un objet d'espace de noms : il en faut une par application. Créez la même dans `application-a` et dans `application-b`, avec `sed` plutôt qu'à la main. L'exporter vise l'**agent** en OTLP HTTP (`http://otel-agent.observability.svc.cluster.local:4318`), protocole par défaut du SDK Node.js :
 
 ```bash
 cat > instrumentation.yaml <<'EOF'
@@ -1245,11 +1245,11 @@ spec:
 EOF
 ```
 
-L'argument du sampler est une proportion entre 0 et 1, écrite entre guillemets parce que c'est une chaîne : `"1"` signifie que toutes les traces sont conservées (100 %), `"0.1"` qu'une trace sur dix est échantillonnée. Avec `parentbased_traceidratio`, la décision prise à la racine d'une trace s'applique ensuite à tous ses spans, y compris ceux des services appelés.
+<sub>66</sub> L'argument du sampler est une proportion entre 0 et 1, écrite entre guillemets parce que c'est une chaîne : `"1"` signifie que toutes les traces sont conservées (100 %), `"0.1"` qu'une trace sur dix est échantillonnée. Avec `parentbased_traceidratio`, la décision prise à la racine d'une trace s'applique ensuite à tous ses spans, y compris ceux des services appelés.
 
-<sub>66</sub> Appliquez-la, puis activez l'instrumentation des deux déploiements avec l'annotation `instrumentation.opentelemetry.io/inject-nodejs: "true"`.
+Appliquez-la, puis activez l'instrumentation des deux déploiements avec l'annotation `instrumentation.opentelemetry.io/inject-nodejs: "true"`.
 
-L'annotation doit se trouver sur le modèle de pod, et non sur le Deployment : `kubectl patch` la place au bon endroit et déclenche le remplacement des pods.
+<sub>67</sub> L'annotation doit se trouver sur le modèle de pod, et non sur le Deployment : `kubectl patch` la place au bon endroit et déclenche le remplacement des pods.
 
 ```bash
 kubectl apply -f instrumentation.yaml
@@ -1265,9 +1265,9 @@ for ns in application-a application-b; do
 done
 ```
 
-<sub>67</sub> Chaque `Instrumentation` doit exister avant la création des pods de son espace de noms : l'**operator** ne modifie pas un pod déjà démarré.
+Chaque `Instrumentation` doit exister avant la création des pods de son espace de noms : l'**operator** ne modifie pas un pod déjà démarré.
 
-Générez du trafic :
+<sub>68</sub> Générez du trafic :
 
 ```bash
 for i in $(seq 10); do
@@ -1278,7 +1278,7 @@ for i in $(seq 10); do
 done
 ```
 
-<sub>68</sub> Les pods contiennent maintenant un **init container** que vos manifestes ne déclarent pas :
+Les pods contiennent maintenant un **init container** que vos manifestes ne déclarent pas :
 
 ```bash
 for ns in application-a application-b; do
@@ -1287,14 +1287,14 @@ for ns in application-a application-b; do
 done
 ```
 
-On obtient :
+<sub>69</sub> On obtient :
 
 ```text
 application-a : opentelemetry-auto-instrumentation-nodejs
 application-b : opentelemetry-auto-instrumentation-nodejs
 ```
 
-<sub>69</sub> Les variables d'environnement ajoutées au conteneur de l'application disent tout du mécanisme :
+Les variables d'environnement ajoutées au conteneur de l'application disent tout du mécanisme :
 
 ```bash
 kubectl -n application-a get pod -l app=frontend \
@@ -1315,9 +1315,9 @@ OTEL_TRACES_SAMPLER_ARG=1
 OTEL_RESOURCE_ATTRIBUTES=k8s.container.name=frontend,k8s.deployment.name=frontend,k8s.namespace.name=application-a,k8s.node.name=$(OTEL_RESOURCE_ATTRIBUTES_NODE_NAME),k8s.pod.name=$(OTEL_RESOURCE_ATTRIBUTES_POD_NAME),...
 ```
 
-Les variables vides sont renseignées par Kubernetes au démarrage du conteneur, à partir des métadonnées du pod (`spec.nodeName` et le nom du pod), et les `$(...)` de `OTEL_RESOURCE_ATTRIBUTES` sont remplacés par ces valeurs : l'attribut `service.instance.id` devient, par exemple, `application-a.frontend-755c565478-h8dnl.frontend`.
+<sub>70</sub> Les variables vides sont renseignées par Kubernetes au démarrage du conteneur, à partir des métadonnées du pod (`spec.nodeName` et le nom du pod), et les `$(...)` de `OTEL_RESOURCE_ATTRIBUTES` sont remplacés par ces valeurs : l'attribut `service.instance.id` devient, par exemple, `application-a.frontend-755c565478-h8dnl.frontend`.
 
-<sub>70</sub> Dans Jaeger, les services `frontend` et `backend` sont apparus. Mais attention : les deux applications portent les mêmes noms de service. Ce qui les distingue est le namespace, dans les attributs de ressource :
+Dans Jaeger, les services `frontend` et `backend` sont apparus. Mais attention : les deux applications portent les mêmes noms de service. Ce qui les distingue est le namespace, dans les attributs de ressource :
 
 ```bash
 jaeger '/api/v3/services' | jq -c '.services'
@@ -1325,20 +1325,20 @@ jaeger "/api/v3/traces?query.service_name=frontend&query.startTimeMin=$(date -u 
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key=="k8s.namespace.name") | .value.stringValue] | unique | .[]' | sort
 ```
 
-La première commande contient `frontend` et `backend`, la seconde affiche les deux namespaces :
+<sub>71</sub> La première commande contient `frontend` et `backend`, la seconde affiche les deux namespaces :
 
 ```text
 application-a
 application-b
 ```
 
-<sub>71</sub> C'est le résultat à retenir de ce lab : un même nom de service dans deux environnements doit rester discernable, et c'est le namespace qui le permet. Sans cet attribut, une trace de préproduction et une trace de production seraient impossibles à séparer dans le backend.
+C'est le résultat à retenir de ce lab : un même nom de service dans deux environnements doit rester discernable, et c'est le namespace qui le permet. Sans cet attribut, une trace de préproduction et une trace de production seraient impossibles à séparer dans le backend.
 
-Une même trace traverse donc les deux services. Ouvrez-la dans l'interface de Jaeger (`http://$SRV_HOST:16686`), service `frontend`, puis cliquez sur une trace : vous voyez le span serveur du frontend, le span client de son appel au backend, puis le span serveur du backend. Le lien entre les deux services repose sur le propagator `tracecontext`, qui transporte l'identifiant de trace et celui du span parent d'un service à l'autre.
+<sub>72</sub> Une même trace traverse donc les deux services. Ouvrez-la dans l'interface de Jaeger (`http://$SRV_HOST:16686`), service `frontend`, puis cliquez sur une trace : vous voyez le span serveur du frontend, le span client de son appel au backend, puis le span serveur du backend. Le lien entre les deux services repose sur le propagator `tracecontext`, qui transporte l'identifiant de trace et celui du span parent d'un service à l'autre.
 
 ![Détail d'une trace dans Jaeger : le span serveur du frontend, son span client vers le backend, puis le span serveur du backend](img/lab03-jaeger-trace-detail.png)
 
-<sub>72</sub> Le schéma ci-dessous résume le parcours de la trace de bout en bout et les composants traversés :
+Le schéma ci-dessous résume le parcours de la trace de bout en bout et les composants traversés :
 
 ```mermaid
 ---
@@ -1362,14 +1362,14 @@ flowchart LR
   class Jaeger backend
 ```
 
-Regardez enfin les attributs de ressource de cette trace, tous préfixés par `k8s.` :
+<sub>73</sub> Regardez enfin les attributs de ressource de cette trace, tous préfixés par `k8s.` :
 
 ```bash
 jaeger "/api/v3/traces?query.service_name=frontend&query.startTimeMin=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key|startswith("k8s.")) | "\(.key)=\(.value.stringValue)"] | unique | .[]' | sort
 ```
 
-<sub>73</sub> La commande affiche notamment :
+La commande affiche notamment :
 
 ```text
 k8s.container.name=backend
@@ -1381,11 +1381,11 @@ k8s.namespace.name=application-b
 k8s.node.name=cluster-worker
 ```
 
-Ces attributs viennent de deux sources complémentaires : l'**agent** les ajoute par le processor `k8s_attributes` pour les données qu'il reçoit, et l'**operator** les injecte dans `OTEL_RESOURCE_ATTRIBUTES` au moment de la création du pod, avec `k8s.container.name` et `k8s.deployment.name`. Le namespace, lui, apparaît dans les deux chemins, ce qui explique qu'il soit présent même sur un pod instrumenté avant l'**agent**.
+<sub>74</sub> Ces attributs viennent de deux sources complémentaires : l'**agent** les ajoute par le processor `k8s_attributes` pour les données qu'il reçoit, et l'**operator** les injecte dans `OTEL_RESOURCE_ATTRIBUTES` au moment de la création du pod, avec `k8s.container.name` et `k8s.deployment.name`. Le namespace, lui, apparaît dans les deux chemins, ce qui explique qu'il soit présent même sur un pod instrumenté avant l'**agent**.
 
-<sub>74</sub> Le troisième signal, les métriques, n'est pas exporté dans ce lab : il n'y a pas de backend de métriques sur `srv-N`, et le pipeline `metrics` du chart reste sur l'exporter `debug`. L'attribut y serait identique, puisque les métriques du SDK portent la même ressource que les traces. Les métriques d'application ne sont pas traitées dans ce lab.
+Le troisième signal, les métriques, n'est pas exporté dans ce lab : il n'y a pas de backend de métriques sur `srv-N`, et le pipeline `metrics` du chart reste sur l'exporter `debug`. L'attribut y serait identique, puisque les métriques du SDK portent la même ressource que les traces. Les métriques d'application ne sont pas traitées dans ce lab.
 
-Le résultat à retenir est donc celui-ci : `k8s.namespace.name` accompagne les logs et les traces, et il est posé de la même façon pour toutes les applications du cluster. C'est ce qui rend possible la question « cette ligne appartient-elle à l'application A ou à l'application B ? », alors que les deux portent les mêmes noms de service.
+<sub>75</sub> Le résultat à retenir est donc celui-ci : `k8s.namespace.name` accompagne les logs et les traces, et il est posé de la même façon pour toutes les applications du cluster. C'est ce qui rend possible la question « cette ligne appartient-elle à l'application A ou à l'application B ? », alors que les deux portent les mêmes noms de service.
 
 > [!NOTE]
 >
@@ -1393,7 +1393,7 @@ Le résultat à retenir est donc celui-ci : `k8s.namespace.name` accompagne les 
 
 ## Cleanup
 
-<sub>75</sub> Supprimez les releases Helm et les espaces de noms du lab :
+Supprimez les releases Helm et les espaces de noms du lab :
 
 ```bash
 helm uninstall fluent-bit otel-agent otel-gateway -n observability
@@ -1401,23 +1401,23 @@ helm uninstall operator -n opentelemetry-operator-system
 kubectl delete namespace application-a application-b observability opentelemetry-operator-system
 ```
 
-Supprimez ensuite le cluster, qui rend la mémoire et libère le port `TCP/8080` de `clt-N` :
+<sub>76</sub> Supprimez ensuite le cluster, qui rend la mémoire et libère le port `TCP/8080` de `clt-N` :
 
 ```bash
 kind delete cluster --name cluster
 kind get clusters
 ```
 
-<sub>76</sub> La seconde commande n'affiche plus rien : plus aucun cluster ne tourne sur la machine.
+La seconde commande n'affiche plus rien : plus aucun cluster ne tourne sur la machine.
 
-Arrêtez enfin les backends de `srv-N` et supprimez le volume de VictoriaLogs :
+<sub>77</sub> Arrêtez enfin les backends de `srv-N` et supprimez le volume de VictoriaLogs :
 
 ```bash
 ssh root@$SRV_HOST 'cd ~/lab03 && docker compose down -v && rm compose.yaml'
 ssh root@$SRV_HOST 'docker compose ls'
 ```
 
-<sub>77</sub> La seconde commande n'affiche aucun projet : plus aucun conteneur du lab ne tourne sur la machine serveur.
+La seconde commande n'affiche aucun projet : plus aucun conteneur du lab ne tourne sur la machine serveur.
 
 > [!NOTE]
 >
@@ -1425,32 +1425,32 @@ ssh root@$SRV_HOST 'docker compose ls'
 
 ## Extra
 
-À vous de jouer, si le temps le permet. Chaque exercice est guidé pas à pas ; les commandes se suivent.
+<sub>78</sub> À vous de jouer, si le temps le permet. Chaque exercice est guidé pas à pas ; les commandes se suivent.
 
 ### 1. Ajouter un attribut de ressource à l'instrumentation
 
-<sub>78</sub> La ressource `Instrumentation` accepte des attributs ajoutés à toutes les données des pods instrumentés, dans `spec.resource.resourceAttributes`. Ajoutons l'environnement de déploiement :
+La ressource `Instrumentation` accepte des attributs ajoutés à toutes les données des pods instrumentés, dans `spec.resource.resourceAttributes`. Ajoutons l'environnement de déploiement :
 
 ```bash
 kubectl -n application-a patch instrumentation demo --type merge -p \
   '{"spec":{"resource":{"resourceAttributes":{"deployment.environment.name":"lab3"}}}}'
 ```
 
-Ces attributs sont posés à la création du pod : redémarrez les déploiements pour que les nouveaux pods en héritent.
+<sub>79</sub> Ces attributs sont posés à la création du pod : redémarrez les déploiements pour que les nouveaux pods en héritent.
 
 ```bash
 kubectl -n application-a rollout restart deployment/frontend deployment/backend
 kubectl -n application-a rollout status deployment/frontend deployment/backend
 ```
 
-<sub>79</sub> Contrôlez la variable d'environnement injectée :
+Contrôlez la variable d'environnement injectée :
 
 ```bash
 kubectl -n application-a get pods -l app=frontend \
   -o jsonpath='{range .items[*].spec.containers[0].env[?(@.name=="OTEL_RESOURCE_ATTRIBUTES")]}{.value}{"\n"}{end}'
 ```
 
-La ligne du nouveau pod commence maintenant par `deployment.environment.name=lab3,` suivi des attributs `k8s.*` ajoutés par l'**operator**.
+<sub>80</sub> La ligne du nouveau pod commence maintenant par `deployment.environment.name=lab3,` suivi des attributs `k8s.*` ajoutés par l'**operator**.
 
 > [!NOTE]
 >
@@ -1466,7 +1466,7 @@ jaeger "/api/v3/traces?query.service_name=frontend&query.startTimeMin=$(date -u 
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key=="deployment.environment.name") | .value.stringValue] | unique | .[]'
 ```
 
-<sub>80</sub> La commande affiche :
+<sub>81</sub> La commande affiche :
 
 ```text
 lab3
@@ -1510,7 +1510,7 @@ kubectl apply -f otelcol-cr.yaml
 kubectl -n observability get opentelemetrycollectors
 ```
 
-<sub>81</sub> L'objet apparaît, prêt :
+<sub>82</sub> L'objet apparaît, prêt :
 
 ```text
 NAME         MODE         VERSION   READY   AGE   IMAGE                                                                                          MANAGEMENT
@@ -1523,10 +1523,10 @@ Regardez ce que l'**operator** a créé : un Deployment, deux Services et un Ser
 kubectl -n observability get pods,svc | grep otelcol-cr
 ```
 
-<sub>82</sub> L'image par défaut est la distribution `k8s`, plus légère que `contrib` ; pour utiliser une autre distribution, ajoutez `image:` dans `spec`.
+<sub>83</sub> L'image par défaut est la distribution `k8s`, plus légère que `contrib` ; pour utiliser une autre distribution, ajoutez `image:` dans `spec`.
 
 Les deux approches coexistent dans les installations réelles. Le chart Helm est la plus répandue, parce qu'il est la seule voie quand l'**operator** n'est pas installé, et parce que la documentation OpenTelemetry l'a longtemps montrée en premier ; il reste aussi le choix par défaut des plateformes qui livrent des charts à leurs équipes. La ressource `OpenTelemetryCollector` suppose l'**operator** en place, ce qui est fréquent dès qu'il sert à l'auto-instrumentation : elle décrit alors le **collector** comme n'importe quel autre objet Kubernetes.
 
-<sub>83</sub> En GitOps, avec Argo CD ou Flux, les deux fonctionnent : Argo CD sait rendre un chart Helm depuis un dépôt, et les deux outils appliquent une ressource `OpenTelemetryCollector` comme un Deployment. La ressource a l'avantage de supprimer une couche : l'objet versionné dans le dépôt Git est la ressource elle-même, sans fichier de valeurs ni rendu intermédiaire, et l'**operator** réconcilie les changements de la même façon pour tous les clusters. Le chart garde l'avantage de l'indépendance vis-à-vis de l'**operator**, et d'un rendu figé que l'on relit dans la revue, au même titre que les autres manifestes.
+<sub>84</sub> En GitOps, avec Argo CD ou Flux, les deux fonctionnent : Argo CD sait rendre un chart Helm depuis un dépôt, et les deux outils appliquent une ressource `OpenTelemetryCollector` comme un Deployment. La ressource a l'avantage de supprimer une couche : l'objet versionné dans le dépôt Git est la ressource elle-même, sans fichier de valeurs ni rendu intermédiaire, et l'**operator** réconcilie les changements de la même façon pour tous les clusters. Le chart garde l'avantage de l'indépendance vis-à-vis de l'**operator**, et d'un rendu figé que l'on relit dans la revue, au même titre que les autres manifestes.
 
 **Rappel** : les deux exercices laissent des objets derrière eux, le `collector` `otelcol-cr` et l'`Instrumentation` modifiée. Reprenez le [Cleanup](#cleanup) en entier avant de quitter la machine.

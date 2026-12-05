@@ -546,7 +546,7 @@ Les identifiants des traces du seul notifier apparaissent avec un seul service. 
 
 ## 5. Nginx devant l'application
 
-<sub>22</sub> Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` embarque directement le module OpenTelemetry natif (`ngx_otel_module.so`) : il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
+<sub>22</sub> Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` fournit le module OpenTelemetry natif (`ngx_otel_module.so`), mais ne le charge pas d'elle-même : une fois chargé, il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
 
 Remplacez le `Dockerfile` du proxy pour utiliser cette image et charger le module :
 
@@ -565,6 +565,10 @@ COPY default.conf.template /etc/nginx/templates/default.conf.template
 EXPOSE 80
 EOF
 ```
+
+> [!NOTE]
+>
+> La directive `load_module` doit figurer dans le contexte principal de Nginx, avant le bloc `http` : c'est là que sont lues les directives `otel_*` du fichier `opentelemetry_module.conf`. La commande `sed -i "1i ..."` l'insère en première ligne pour garantir cette position. Sans elle, Nginx refuse de démarrer sur `unknown directive "otel_exporter"` ; placée dans le bloc `http`, elle serait refusée avec `directive is not allowed here`, et en fin de fichier avec `specified too late`.
 
 <sub>23</sub> Écrivez la configuration du module. L'exporteur OTLP pointe vers Jaeger par son nom de conteneur sur le réseau Compose, et `otel_trace_context propagate` transmet le contexte de trace au messenger :
 
@@ -669,6 +673,10 @@ curl -s -X POST -H 'User-Id: 1' -H 'Content-Type: application/json' \
 ```json
 {"content":"Appelez-moi au 0612345678"}
 ```
+
+> [!NOTE]
+>
+> `span.addEvent` crée un span event : un événement horodaté attaché au span, sans durée propre, transporté dans le pipeline `traces`. Le nom de l'événement est `request.body`, et le corps de la requête est l'attribut `http.request.body` de cet événement, pas un attribut du span. C'est pourquoi le processor de masquage emploie `context: spanevent` : il modifie les attributs de l'événement. Ce lab n'a pas de pipeline `logs` : la donnée ne quitte jamais le signal de traces, contrairement aux LogRecord collectés par Fluent Bit au [lab 3](Lab_03_Kubernetes.md).
 
 Le masquage ne se fait pas dans le code applicatif, mais dans le **collector** : les applications envoient la donnée brute, et la politique de rétention s'applique au point de passage. Écrivez d'abord sa configuration, un **collector** qui reçoit en OTLP sur `TCP/4319`, masque, puis transmet à Jaeger :
 

@@ -546,7 +546,7 @@ Les identifiants des traces du seul notifier apparaissent avec un seul service. 
 
 ## 5. Nginx devant l'application
 
-<sub>22</sub> Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` fournit le module OpenTelemetry natif (`ngx_otel_module.so`), mais ne le charge pas d'elle-même : une fois chargé, il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
+<sub>22</sub> Jusqu'ici, les traces commencent au messenger. Nginx, le point d'entrée réel, est invisible. L'image officielle `nginx:1.30.7-otel` fournit le module OpenTelemetry natif (`ngx_otel_module.so`), mais ne le charge pas d'elle-même : une fois chargé et configuré avec `otel_trace on` et `otel_trace_context propagate`, il crée un span par requête et propage les en-têtes W3C Trace Context vers l'amont.
 
 Remplacez le `Dockerfile` du proxy pour utiliser cette image et charger le module :
 

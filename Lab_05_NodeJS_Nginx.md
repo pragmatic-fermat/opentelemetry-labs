@@ -568,7 +568,7 @@ EOF
 
 > [!NOTE]
 >
-> La directive `load_module` doit figurer dans le contexte principal de Nginx, avant le bloc `http` : c'est là que sont lues les directives `otel_*` du fichier `opentelemetry_module.conf`. La commande `sed -i "1i ..."` l'insère en première ligne pour garantir cette position. Sans elle, Nginx refuse de démarrer sur `unknown directive "otel_exporter"` ; placée dans le bloc `http`, elle serait refusée avec `directive is not allowed here`, et en fin de fichier avec `specified too late`.
+> La directive `load_module` n'est autorisée que dans le contexte principal de Nginx, avant le bloc `http`. Les directives `otel_*` de `opentelemetry_module.conf`, elles, sont lues dans ce bloc `http` : le fichier est copié dans `/etc/nginx/conf.d/`, que le `nginx.conf` inclut à cet endroit. Le module doit donc être chargé avant cette inclusion, d'où l'insertion en première ligne. Sans elle, Nginx refuse de démarrer sur `unknown directive "otel_exporter"` ; placée dans le bloc `http`, elle serait refusée avec `directive is not allowed here`, et en fin de fichier avec `specified too late`.
 
 <sub>23</sub> Écrivez la configuration du module. L'exporteur OTLP pointe vers Jaeger par son nom de conteneur sur le réseau Compose, et `otel_trace_context propagate` transmet le contexte de trace au messenger :
 

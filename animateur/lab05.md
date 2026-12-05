@@ -40,7 +40,7 @@ Résultats conformes au texte : `crd` non concerné ici, conversation et message
 
 Corrections apportées à la suite de ce rejeu :
 
-- **Formulation sur le module Nginx** : l'énoncé disait que l'image `nginx:1.30.7-otel` « embarque directement le module », ce qui laissait croire qu'il était actif sans la ligne `RUN sed -i "1i load_module ..."`. L'image fournit le fichier `.so` mais ne le charge pas. Le texte le précise, et un encart explique pourquoi `load_module` doit être en première ligne du `nginx.conf` (position dans le contexte principal, avant le bloc `http`) et ce qui se passe sans elle (`unknown directive "otel_exporter"`).
+- **Formulation sur le module Nginx** : l'énoncé disait que l'image `nginx:1.30.7-otel` « embarque directement le module », ce qui laissait croire qu'il était actif sans la ligne `RUN sed -i "1i load_module ..."`. L'image fournit le fichier `.so` mais ne le charge pas. Le texte le précise, et un encart distingue les deux contextes : `load_module` dans le contexte principal avant le bloc `http`, les directives `otel_*` dans le bloc `http` via l'inclusion de `/etc/nginx/conf.d/`. L'encart explique aussi ce qui se passe sans la directive (`unknown directive "otel_exporter"`).
 - **Clarification du span event** : `span.addEvent("request.body", ...)` crée un événement de span, dont `http.request.body` est un attribut de l'événement, pas du span. Un encart le dit et relie ce point au `context: spanevent` du processor de masquage, ainsi qu'à l'absence de pipeline `logs` dans ce lab (contrairement au lab 3).
 
 Vérifications complémentaires faites pendant le rejeu, sans modification de l'énoncé :

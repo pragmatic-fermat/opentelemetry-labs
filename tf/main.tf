@@ -99,21 +99,24 @@ resource "digitalocean_droplet" "srv" {
 }
 
 resource "digitalocean_record" "clt_dns" {
-  count  = var.group_count
-  domain = var.domain_name
-  type   = "A"
-  name   = "clt-${count.index}"
-  value  = digitalocean_droplet.clt[count.index].ipv4_address
+  provider = digitalocean.dns
+  count    = var.group_count
+  domain   = var.domain_name
+  type     = "A"
+  name     = "clt-${count.index}"
+  value    = digitalocean_droplet.clt[count.index].ipv4_address
   # TTL court : les machines sont éphémères.
   ttl = 60
 }
 
 resource "digitalocean_record" "srv_dns" {
-  count  = var.group_count
-  domain = var.domain_name
-  type   = "A"
-  name   = "srv-${count.index}"
-  value  = digitalocean_droplet.srv[count.index].ipv4_address
+  provider   = digitalocean.dns
+  depends_on = [digitalocean_record.clt_dns]
+  count      = var.group_count
+  domain     = var.domain_name
+  type       = "A"
+  name       = "srv-${count.index}"
+  value      = digitalocean_droplet.srv[count.index].ipv4_address
   # TTL court : les machines sont éphémères.
   ttl = 60
 }

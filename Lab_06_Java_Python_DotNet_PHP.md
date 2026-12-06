@@ -583,9 +583,10 @@ pkill -f "[j]ava.*checkout"; pkill -f "[i]nventory.py"; \
 rm -rf ~/lab06 /usr/share/dotnet /usr/local/bin/dotnet
 pecl uninstall opentelemetry; rm -f /etc/php/8.3/cli/conf.d/20-opentelemetry.ini
 apt-get purge -y openjdk-21-jdk-headless python3-venv php8.3-cli php8.3-curl php8.3-xml php8.3-mbstring composer unzip php-pear php8.3-dev build-essential
+apt-get autoremove -y --purge
 ```
 
-Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell qui exécute la commande.
+Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell qui exécute la commande. La dernière ligne retire les dépendances installées automatiquement, en particulier `openjdk-21-jre-headless` : `purge` seul le laisse en place.
 
 <sub>22</sub> Toujours dans l'onglet `srv-N`, vérifiez que les processus applicatifs sont arrêtés :
 

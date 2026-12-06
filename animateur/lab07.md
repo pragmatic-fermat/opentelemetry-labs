@@ -6,7 +6,7 @@
 |---|---|
 | 1. Démarrer sans instrumentation | 15 min |
 | 2. SDK | 25 min |
-| 3. Spans dans shop (avec hachage OTTL) | 35 min |
+| 3. Spans dans shop (avec pseudoanonymisation OTTL) | 35 min |
 | 4. Propagation (client, serveur, panne) | 35 min |
 | Cleanup + Extra | 15 min |
 
@@ -19,7 +19,7 @@ Le lab se déroule entièrement sur la machine cliente `clt-N` :
 - Le **collector** local (port 4318) reçoit les traces en OTLP/HTTP et les achemine vers Jaeger ;
 - Jaeger (port 16686) stocke les traces en mémoire vive et fournit l'interface de visualisation.
 
-Les composants Loki et Grafana ont été retirés de la stack pour concentrer le lab 7 exclusivement sur le signal traces (spans, attributs, événements, erreurs, propagation de contexte W3C et hachage OTTL), conformément aux objectifs du cours.
+Les composants Loki et Grafana ont été retirés de la stack pour concentrer le lab 7 exclusivement sur le signal traces (spans, attributs, événements, erreurs, propagation de contexte W3C et pseudoanonymisation OTTL), conformément aux objectifs du cours.
 
 ## Rejeus du 22 et du 23 novembre 2026 (clt-0)
 
@@ -28,7 +28,7 @@ Le rejeu complet a été validé deux fois sur `clt-0` : le 22 novembre avec les
 - **Partie 1 (Démarrage)** : build de l'image Python et démarrage des conteneurs. Les commandes `./order.sh` retournent 201 (coffee), 409 (mug, stock insuffisant) et 404 (pizza, inconnu). Seul le service `jaeger` est enregistré dans Jaeger.
 - **Partie 2 (SDK)** : écriture de `app/telemetry.py`. Le smoke test exécuté via `docker compose exec -T shop python -` produit un span dans Jaeger sous le service `smoke-test`. Les commandes applicatives fonctionnent sans émettre de traces.
 - **Partie 3 (Spans dans shop)** : écriture de `app/shop_handler.py`. Les commandes génèrent des spans avec attributs HTTP et métier (`order.sku`, `order.qty`, `order.total`, `customer.id`, `enduser.id`). La commande `pizza` produit le statut d'erreur OTLP `code: 2`, et `mug` génère l'événement `stock.insufficient`.
-- **Hachage OTTL** : ajout de `otelcol/anonymize.yaml` avec `Substring(SHA256(...), 0, 8)` sur `enduser.id`. Après recréation du **collector**, `enduser.id` vaut `2bd806c9` pour l'utilisateur `alice`, tandis que `customer.id` reste `alice`.
+- **Pseudoanonymisation OTTL** : ajout de `otelcol/anonymize.yaml` avec `Substring(SHA256(...), 0, 8)` sur `enduser.id`. Après recréation du **collector**, `enduser.id` vaut `2bd806c9` pour l'utilisateur `alice`, tandis que `customer.id` reste `alice`.
 - **Partie 4 (Propagation)** :
   - Côté inventory (`app/inventory_handler.py`) : sans injection client, `shop` et `inventory` génèrent deux `traceId` distincts.
   - Côté shop (`app/inventory_client.py`) : l'appel `inject(headers)` insère l'en-tête W3C `traceparent`. La trace distribuée relie les deux services et totalise 4 spans (`POST /orders` -> `GET inventory` -> `GET /stock/{sku}` -> `load_stock`).
@@ -41,7 +41,19 @@ Le rejeu complet a été validé deux fois sur `clt-0` : le 22 novembre avec les
 
 - Un baggage n'est pas un attribut de span : il faut le lire dans le contexte reçu et l'écrire explicitement sur le span. L'erreur classique est de croire qu'il apparaît seul dans le backend.
 - Le baggage est transmis à tous les services en aval, y compris des services tiers. Ne pas y placer de donnée personnelle ni de secret.
-- La valeur `customer.tier=gold` du lab est une valeur de démonstration, non personnelle. Le hachage de `enduser.id` montre comment traiter une donnée personnelle avant export.
+- La valeur `customer.tier=gold` du lab est une valeur de démonstration, non personnelle. La pseudoanonymisation de `enduser.id` montre comment traiter une donnée personnelle avant export.
+
+## Rejeu du 6 décembre 2026 (clt-0)
+
+Troisième rejeu complet sur `clt-0`. Parcours intégral validé : démarrage de la stack Compose, écriture de `telemetry.py` et smoke test, instrumentation de `shop_handler.py` (attributs HTTP et métier, statut d'erreur `code: 2` sur `pizza`, événement `stock.insufficient` sur `mug`), pseudoanonymisation de `enduser.id` (`2bd806c9`) par `otelcol/anonymize.yaml`, propagation W3C (`extract` dans `inventory_handler.py` puis `inject` dans `inventory_client.py` donnant 4 spans répartis entre `shop` et `inventory`), propagation du baggage `customer.tier=gold`, simulation de panne (`502` et événement `exception` sur `GET inventory`), puis cleanup complet.
+
+Enrichissements et corrections apportés à la suite de ce rejeu :
+
+- **Deux schémas Mermaid** : ajout d'un schéma d'architecture dans la section Environnement (les deux conteneurs Flask, leurs modules Python, l'export OTLP/HTTP vers le **collector** avec `transform/anonymize`, puis Jaeger) et d'un schéma de séquence en partie 4 montrant l'imbrication des 4 spans (`SERVER`, `CLIENT`, `SERVER`, `INTERNAL`), les attributs métier et la propagation des en-têtes `traceparent` et `baggage`.
+- **Terminologie « pseudoanonymiser »** : remplacement de « hacher » et « anonymiser » par « pseudoanonymiser » pour décrire le remplacement de `enduser.id` par une empreinte déterministe (`SHA256` tronqué à 8 caractères), qui conserve la capacité de corréler deux requêtes d'un même utilisateur sans exposer son identifiant en clair.
+- **Distinction entre attributs personnalisés et conventions sémantiques** : affichage complet des sept attributs du span `POST /orders`, ajout de `.doubleValue` dans le filtre `jq` (pour `order.total`), encart expliquant le préfixage par domaine métier (`order.*`, `customer.*`), et ajout d'une commande `jq` vérifiant l'événement `stock.insufficient` sur la trace `mug`.
+- **Preuve sur le baggage** : ajout d'une requête `jq` listant les spans porteurs de `customer.tier`, prouvant que seul `inventory : GET /stock/{sku}` porte l'attribut après copie explicite par `span.set_attribute`.
+- **Délais d'export et script `order.sh`** : ajout de `sleep 6` après les commandes `./order.sh` précédant une requête Jaeger (le `BatchSpanProcessor` Python exporte toutes les 5 secondes par défaut), alignement de l'ordre de sortie `customer.id` / `enduser.id`, et suppression du saut de ligne de `jsonify()` dans `config/lab07/order.sh` pour afficher `{"status":"accepted","total":9.0} [201]` sur une seule ligne.
 
 ## Pièges constatés et corrections appliquées
 

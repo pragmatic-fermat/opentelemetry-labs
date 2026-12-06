@@ -572,9 +572,9 @@ telemetry.sdk.version=1.68.0
 
 ## Cleanup
 
-Le cleanup remet les deux machines dans leur état initial.
+Le cleanup arrête les quatre services applicatifs et les conteneurs, puis libère les ports des deux machines. Les paquets installés peuvent rester : ce sont les processus en cours d'exécution qu'il faut arrêter.
 
-<sub>21</sub> Dans l'onglet `srv-N`, arrêtez les quatre services applicatifs et désinstallez les paquets ajoutés :
+<sub>21</sub> Dans l'onglet `srv-N`, arrêtez les quatre services applicatifs, puis retirez le dossier de travail et l'extension PHP :
 
 ```bash
 # Onglet srv-N
@@ -582,21 +582,21 @@ pkill -f "[j]ava.*checkout"; pkill -f "[i]nventory.py"; \
   pkill -f "[p]ricing.dll"; pkill -f "[p]hp -S"
 rm -rf ~/lab06 /usr/share/dotnet /usr/local/bin/dotnet
 pecl uninstall opentelemetry; rm -f /etc/php/8.3/cli/conf.d/20-opentelemetry.ini
-apt-get purge -y openjdk-21-jdk-headless python3-venv php8.3-cli php8.3-curl php8.3-xml php8.3-mbstring composer unzip php-pear php8.3-dev build-essential
-apt-get autoremove -y --purge
 ```
 
-Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell qui exécute la commande. La dernière ligne retire les dépendances installées automatiquement, en particulier `openjdk-21-jre-headless` : `purge` seul le laisse en place.
+Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell qui exécute la commande. Les paquets `apt` installés pour le lab, y compris le JRE tiré comme dépendance, restent en place : ils n'occupent aucun port et ne gênent pas les labs suivants. L'extension PECL est retirée, elle, parce que son fichier `20-opentelemetry.ini` l'activerait pour tous les appels à `php` sur la machine.
 
-<sub>22</sub> Toujours dans l'onglet `srv-N`, vérifiez que les processus applicatifs sont arrêtés :
+<sub>22</sub> Toujours dans l'onglet `srv-N`, vérifiez qu'aucun processus applicatif ne tourne et que les quatre ports sont libres :
 
 ```bash
 # Onglet srv-N
 pgrep -af "[j]ava.*checkout|[i]nventory.py|[p]ricing.dll|[p]hp -S" || echo "aucun service"
+ss -ltn | grep -E ':(8080|8081|8082|8083) ' || echo "ports applicatifs libres"
 ```
 
 ```text
 aucun service
+ports applicatifs libres
 ```
 
 Dans l'onglet `clt-N`, arrêtez les conteneurs du **collector** et de Jaeger puis supprimez le dossier de travail :

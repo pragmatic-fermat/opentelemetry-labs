@@ -31,7 +31,7 @@
 - `clt-N` héberge le **collector** OpenTelemetry et le backend Jaeger ;
 - `srv-N` héberge les quatre applications d'exemple (Java, Python, .NET, PHP) et leurs **agents** d'auto-instrumentation.
 
-Vous travaillez depuis le terminal web de `clt-N`. Les opérations sur `srv-N` sont pilotées à distance via des commandes SSH exécutées depuis ce terminal.
+Vous disposez de deux onglets de terminal web, l'un ouvert sur `clt-N`, l'autre sur `srv-N`. Chaque bloc de commandes commence par un commentaire qui indique dans quel onglet l'exécuter : `# Onglet clt-N` ou `# Onglet srv-N`. Les commandes sont à copier dans l'onglet correspondant, jamais dans l'autre. Les variables `LAB_ID`, `CLT_HOST` et `SRV_HOST` sont définies dans les deux onglets, et le dépôt des labs est cloné dans `/root/opentelemetry-labs` sur les deux machines : aucune copie réseau ni aucun SSH n'est nécessaire.
 
 <sub>2</sub> Prérequis : aucun lab préalable. Ce lab crée ses propres backends à la partie 1 : une instance Jaeger et un **collector** recevant en OTLP, sur `clt-N`. Les machines sont reconstruites par cloud-init : partez du principe qu'aucun service d'un lab précédent ne tourne encore, et que les ports 16686 et 4318 doivent être libres.
 
@@ -49,12 +49,16 @@ Les quatre applications sont fournies dans le dépôt et recopiées sur `srv-N`.
 | .NET | 10.0 (runtime ASP.NET Core) |
 | Auto-instrumentation .NET | 1.20.0 (supporte .NET 10 et 11, abandonne .NET 8 et 9) |
 | Extension PECL `opentelemetry` | 1.1.0 |
-| SDK PHP (`open-telemetry/sdk`) | 1.7 |
-| Exporter OTLP PHP (`open-telemetry/exporter-otlp`) | 1.2 |
-| Slim (`slim/slim`) | 4.14 |
+| SDK PHP (`open-telemetry/sdk`) | 1.19.0 |
+| Exporter OTLP PHP (`open-telemetry/exporter-otlp`) | 1.7.0 |
+| Auto-instrumentation Slim (`opentelemetry-auto-slim`) | 1.5.1 |
+| Slim (`slim/slim`) | 4.16.1 |
+| `slim/psr7` | 1.8.1 |
+| Guzzle | 7.17.2 |
 | OpenJDK | 21 (paquet `openjdk-21-jdk-headless`) |
 | PHP | 8.3 (paquet `php8.3-cli`) |
 | Jaeger | 2.23.0 |
+| **collector** OpenTelemetry | 0.165.0 |
 
 Le schéma suivant montre la chaîne : une requête entre par le service Java, qui appelle le service Python, qui appelle le service .NET, qui appelle le service PHP. Les quatre **agents** envoient au même **collector**.
 
@@ -84,9 +88,10 @@ flowchart LR
 
 <sub>4</sub> Les backends de ce lab tiennent dans un fichier `compose.yaml` : un Jaeger et un **collector** qui reçoit en OTLP/HTTP.
 
-Sur `clt-N`, créez le dossier de travail `~/lab06` et déployez la stack du **collector** et de Jaeger :
+Dans l'onglet `clt-N`, créez le dossier de travail `~/lab06` et déployez la stack du **collector** et de Jaeger :
 
 ```bash
+# Onglet clt-N
 mkdir -p ~/lab06/otelcol
 cd ~/lab06
 
@@ -146,9 +151,10 @@ jaeger running
 otelcol running
 ```
 
-<sub>5</sub> Sur `clt-N`, vérifiez que les deux conteneurs locaux répondent :
+<sub>5</sub> Dans l'onglet `clt-N`, vérifiez que les deux conteneurs locaux répondent :
 
 ```bash
+# Onglet clt-N
 curl -s http://localhost:16686/api/v3/services
 curl -s -o /dev/null -w 'collector OTLP : %{http_code}\n' \
   -X POST http://localhost:4318/v1/traces -H 'Content-Type: application/json' -d '{}'
@@ -167,12 +173,13 @@ collector OTLP : 200
 >
 > Si l'API renvoie `{"services":[]}` tout de suite après le démarrage, attendez quelques secondes et réinterrogez : Jaeger enregistre le service `jaeger` lui-même une fois sa télémétrie interne démarrée.
 
-Depuis `clt-N`, préparez le dossier `~/lab06` sur `srv-N` et transférez-y les quatre applications fournies par SCP :
+Dans l'onglet `srv-N`, préparez le dossier `~/lab06` et recopiez-y les quatre applications depuis le clone local du dépôt :
 
 ```bash
-ssh $SRV_HOST 'mkdir -p ~/lab06'
-scp -r ~/opentelemetry-labs/config/lab06/. $SRV_HOST:~/lab06/
-ssh $SRV_HOST 'ls ~/lab06'
+# Onglet srv-N
+mkdir -p ~/lab06
+cp -r ~/opentelemetry-labs/config/lab06/. ~/lab06/
+ls ~/lab06
 ```
 
 ```text
@@ -188,46 +195,53 @@ Les quatre applications s'appellent en cascade. Voici leur comportement, pour co
 - `pricing` (.NET, `TCP/8082`) répond à `GET /price` et appelle `shipping` ;
 - `shipping` (PHP, `TCP/8083`) répond à `GET /ship` et ne dépend de rien.
 
-<sub>7</sub> Sans instrumentation, une requête produit quatre lignes de log séparées et aucune trace.
+<sub>7</sub> Sans instrumentation, si l'on démarre les quatre services tels quels, une requête `GET /order` traverse la cascade et remonte une réponse JSON complète, mais elle ne laisse que des journaux dispersés et aucune trace. Chaque service écrit dans son propre fichier sur `srv-N` (`/tmp/checkout.log`, `/tmp/inventory.log`, `/tmp/pricing.log`, `/tmp/shipping.log`), avec un format et une verbosité qui lui sont propres : le serveur Java ne journalise qu'une ligne au démarrage et rien par requête, Flask écrit une ligne `GET /stock` par requête, ASP.NET Core produit plusieurs lignes d'information, et le serveur intégré de PHP trois lignes par requête (`Accepted`, le code de retour, `Closing`).
+
+> [!NOTE]
+>
+> Ces lignes n'ont aucun identifiant commun : aucun `trace_id` ni `span_id` ne relie la ligne de `inventory` à celle de `pricing`, et rien n'indique qu'elles appartiennent à la même requête. On ne peut donc ni reconstituer l'ordre des appels, ni mesurer la durée de chacun, ni repérer le service qui a échoué. Dans Jaeger, `/api/v3/services` ne contient que `jaeger` et aucune trace n'apparaît : aucun des quatre services n'a émis de span. C'est précisément ce que l'auto-instrumentation des parties 2 à 5 ajoute, sans toucher au code des applications, et ce que la partie 6 donnera à lire sous forme de trace unique.
 
 ## 2. Java
 
-Depuis le terminal de `clt-N`, installez le JRE OpenJDK 21 et téléchargez l'**agent** Java sur `srv-N` via SSH :
+Dans l'onglet `srv-N`, installez le JRE OpenJDK 21 et téléchargez l'**agent** Java :
 
 ```bash
-ssh $SRV_HOST 'apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless'
-ssh $SRV_HOST 'mkdir -p ~/lab06/java && cd ~/lab06/java && \
-  curl -fsSL -o opentelemetry-javaagent.jar \
-  https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.34.0/opentelemetry-javaagent.jar'
-ssh $SRV_HOST 'java -version 2>&1 | head -1'
+# Onglet srv-N
+apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless
+mkdir -p ~/lab06/java && cd ~/lab06/java
+curl -fsSL -o opentelemetry-javaagent.jar \
+  https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.34.0/opentelemetry-javaagent.jar
+java -version 2>&1 | head -1
 ```
 
 ```text
 openjdk version "21.0.x"
 ```
 
-<sub>8</sub> L'**agent** Java se fixe à la machine virtuelle au démarrage, par l'option `-javaagent`. Aucune ligne de code ne change. Toujours depuis `clt-N`, compilez le service `checkout` sur `srv-N` :
+<sub>8</sub> L'**agent** Java se fixe à la machine virtuelle au démarrage, par l'option `-javaagent`. Aucune ligne de code ne change. Dans l'onglet `srv-N`, compilez le service `checkout` :
 
 ```bash
-ssh $SRV_HOST 'cd ~/lab06 && javac checkout.java && ls checkout.class'
+# Onglet srv-N
+cd ~/lab06 && javac checkout.java && ls checkout.class
 ```
 
 ```text
 checkout.class
 ```
 
-Démarrez ensuite le service `checkout` sur `srv-N` via SSH en lui attachant l'**agent** Java et en configurant l'export OTLP vers le **collector** sur `clt-N` (`http://$CLT_HOST:4318`) :
+Toujours dans l'onglet `srv-N`, démarrez le service `checkout` en lui attachant l'**agent** Java et en configurant l'export OTLP vers le **collector** sur `clt-N` (`http://$CLT_HOST:4318`) :
 
 ```bash
-ssh $SRV_HOST 'cd ~/lab06 && \
-  OTEL_SERVICE_NAME=checkout \
-  OTEL_EXPORTER_OTLP_ENDPOINT=http://'"$CLT_HOST"':4318 \
-  OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-  OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id='"$LAB_ID"' \
-  setsid nohup java -javaagent:./java/opentelemetry-javaagent.jar -cp . checkout \
-  > /tmp/checkout.log 2>&1 < /dev/null &'
-sleep 4
-ssh $SRV_HOST 'tail -2 /tmp/checkout.log'
+# Onglet srv-N
+cd ~/lab06
+OTEL_SERVICE_NAME=checkout \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://$CLT_HOST:4318 \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
+setsid nohup java -javaagent:./java/opentelemetry-javaagent.jar -cp . checkout \
+  > /tmp/checkout.log 2>&1 < /dev/null &
+sleep 10
+grep listening /tmp/checkout.log
 ```
 
 ```text
@@ -236,100 +250,108 @@ checkout listening on 8081
 
 > [!NOTE]
 >
-> Trois éléments à retenir sur ce lancement. D'abord, le mode source-file (`java checkout.java`, qui compile à la volée) ne convient pas : il charge le compilateur en mémoire, l'**agent** détecte un outil JDK et se désactive avec le message `JDK tool detected, agent will not be started`. Ensuite, `-javaagent` doit précéder `-cp` et la classe, l'**agent** devant s'attacher avant le chargement des classes. Enfin, `setsid` détache le service de la session SSH : un service lancé par SSH et détaché avec `nohup` seul peut être tué à la fermeture de la session ; `setsid` le rend indépendant de la session tout entière, et `< /dev/null` lui évite de lire le terminal. Les quatre lancements de ce lab suivent ce schéma. L'**agent** instrumente les bibliothèques du JDK et les clients HTTP sans déclaration spécifique, ce qui génère le span client vers `inventory` sans code dédié.
+> Trois éléments à retenir sur ce lancement. D'abord, le mode source-file (`java checkout.java`, qui compile à la volée) ne convient pas : il charge le compilateur en mémoire, l'**agent** détecte un outil JDK et se désactive avec le message `JDK tool detected, agent will not be started`. Ensuite, `-javaagent` doit précéder `-cp` et la classe, l'**agent** devant s'attacher avant le chargement des classes. Enfin, `setsid` détache le service de la session du terminal : un service lancé avec `nohup` seul peut être tué à la fermeture de l'onglet ; `setsid` le rend indépendant de la session tout entière, et `< /dev/null` lui évite de lire le terminal. Les quatre lancements de ce lab suivent ce schéma. L'**agent** instrumente les bibliothèques du JDK et les clients HTTP sans déclaration spécifique, ce qui génère le span client vers `inventory` sans code dédié.
 
-<sub>9</sub> Sur `clt-N`, envoyez une requête HTTP vers `checkout` sur `srv-N` (port 8081), puis vérifiez dans Jaeger (local sur `clt-N`) que le service s'est enregistré :
+<sub>9</sub> Dans l'onglet `clt-N`, envoyez une requête HTTP vers `checkout` sur `srv-N` (port 8081), puis vérifiez dans Jaeger (local sur `clt-N`) que le service s'est enregistré :
 
 ```bash
+# Onglet clt-N
 curl -s http://$SRV_HOST:8081/order
 sleep 5
-curl -s "http://localhost:16686/api/v3/services" | jq -c '.services'
+curl -s "http://localhost:16686/api/v3/services" | jq -c '.services | sort'
 ```
 
-```json
+```text
 {"orders":"1 mug","inventory":{"error":"ConnectException"}}
-{"services":["checkout","jaeger"]}
+["checkout","jaeger"]
 ```
 
 Le service `checkout` est enregistré dans Jaeger. Sa trace contient pour l'instant deux spans : le span serveur de la requête et le span client vers `inventory`. Ce dernier échoue avec `ConnectException` car le service Python n'est pas encore démarré.
 
 ## 3. Python
 
-<sub>10</sub> Depuis le terminal de `clt-N`, installez l'environnement virtuel Python et les paquets OpenTelemetry sur `srv-N` via SSH :
+<sub>10</sub> Dans l'onglet `srv-N`, installez l'environnement virtuel Python et les paquets OpenTelemetry :
 
 ```bash
-ssh $SRV_HOST 'apt-get install -y -qq python3-venv'
-ssh $SRV_HOST 'python3 -m venv ~/lab06/venv && ~/lab06/venv/bin/pip -q install \
+# Onglet srv-N
+apt-get install -y -qq python3-venv
+python3 -m venv ~/lab06/venv
+~/lab06/venv/bin/pip -q install \
   flask==3.1.3 requests==2.34.2 \
   opentelemetry-distro==0.66b2 \
-  opentelemetry-exporter-otlp-proto-http==1.45.2'
-ssh $SRV_HOST '~/lab06/venv/bin/opentelemetry-bootstrap -a install 2>&1 | tail -3'
+  opentelemetry-exporter-otlp-proto-http==1.45.2
+~/lab06/venv/bin/opentelemetry-bootstrap -a install 2>&1 | tail -3
 ```
 
 `opentelemetry-bootstrap -a install` installe les instrumentations correspondant aux bibliothèques présentes, ici `flask` et `requests`.
 
-<sub>11</sub> Depuis `clt-N`, démarrez le service Python `inventory` sur `srv-N` via SSH avec la commande `opentelemetry-instrument`, en configurant l'export OTLP vers le **collector** sur `clt-N` :
+<sub>11</sub> Dans l'onglet `srv-N`, démarrez le service Python `inventory` avec la commande `opentelemetry-instrument`, en configurant l'export OTLP vers le **collector** sur `clt-N` :
 
 ```bash
-ssh $SRV_HOST 'cd ~/lab06 && \
-  OTEL_SERVICE_NAME=inventory \
-  OTEL_EXPORTER_OTLP_ENDPOINT=http://'"$CLT_HOST"':4318 \
-  OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-  OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id='"$LAB_ID"' \
-  setsid nohup ~/lab06/venv/bin/opentelemetry-instrument \
-  ~/lab06/venv/bin/python inventory.py > /tmp/inventory.log 2>&1 < /dev/null &'
-sleep 4
-ssh $SRV_HOST 'tail -2 /tmp/inventory.log'
+# Onglet srv-N
+cd ~/lab06
+OTEL_SERVICE_NAME=inventory \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://$CLT_HOST:4318 \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
+setsid nohup ~/lab06/venv/bin/opentelemetry-instrument \
+  ~/lab06/venv/bin/python inventory.py > /tmp/inventory.log 2>&1 < /dev/null &
+sleep 6
+grep -E 'Serving Flask app|Debug mode' /tmp/inventory.log
 ```
 
 ```text
-inventory listening on 8080
+ * Serving Flask app 'inventory'
+ * Debug mode: off
 ```
 
 > [!NOTE]
 >
-> En Python, il n'y a pas d'option de JVM ni de variable `NODE_OPTIONS`. L'**agent** est un point d'entrée : `opentelemetry-instrument` remplace `python` et pose les hooks avant l'import de l'application.
+> En Python, il n'y a pas d'option de JVM ni de variable `NODE_OPTIONS`. L'**agent** est un point d'entrée : `opentelemetry-instrument` remplace `python` et pose les hooks avant l'import de l'application. Flask n'affiche pas de message « listening » : les deux lignes ci-dessus signalent que le serveur est prêt, et le port se vérifie par un appel depuis l'onglet `clt-N`.
 
-Sur `clt-N`, sollicitez à nouveau l'entrée de la chaîne (`checkout` sur `srv-N:8081`) et vérifiez dans Jaeger sur `clt-N` que `inventory` apparaît :
+Dans l'onglet `clt-N`, sollicitez à nouveau l'entrée de la chaîne (`checkout` sur `srv-N:8081`) et vérifiez dans Jaeger que `inventory` apparaît :
 
 ```bash
+# Onglet clt-N
 curl -s http://$SRV_HOST:8081/order
 sleep 5
-curl -s "http://localhost:16686/api/v3/services" | jq -c '.services'
+curl -s "http://localhost:16686/api/v3/services" | jq -c '.services | sort'
 ```
 
 ```json
 {"orders":"1 mug","inventory":{"sku":"1 mug","price":{"error":"ConnectionError"}}}
-{"services":["checkout","inventory","jaeger"]}
+["checkout","inventory","jaeger"]
 ```
 
 <sub>12</sub> `inventory` apparaît désormais dans Jaeger. L'appel vers `pricing` échoue avec `ConnectionError` car le service .NET n'est pas encore lancé.
 
 ## 4. .NET
 
-Depuis le terminal de `clt-N`, installez le SDK .NET 10 sur `srv-N` via SSH et compilez le service `pricing` :
+Dans l'onglet `srv-N`, installez le SDK .NET 10 et compilez le service `pricing` :
 
 ```bash
-ssh $SRV_HOST 'curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && \
-  bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet && \
-  ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet'
-ssh $SRV_HOST 'export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; \
-  cd ~/lab06/pricing && dotnet publish -c Release -o out 2>&1 | tail -3'
-ssh $SRV_HOST 'ls ~/lab06/pricing/out/pricing.dll'
+# Onglet srv-N
+curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet
+ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+cd ~/lab06/pricing && dotnet publish -c Release -o out 2>&1 | tail -3
+ls ~/lab06/pricing/out/pricing.dll
 ```
 
 ```text
 /root/lab06/pricing/out/pricing.dll
 ```
 
-<sub>13</sub> L'auto-instrumentation .NET n'est pas un paquet applicatif : c'est un ensemble de bibliothèques natives chargées par le profileur CLR, plus un script qui exporte les variables nécessaires. Depuis `clt-N`, téléchargez et extrayez le paquet d'auto-instrumentation sur `srv-N` via SSH :
+<sub>13</sub> L'auto-instrumentation .NET n'est pas un paquet applicatif : c'est un ensemble de bibliothèques natives chargées par le profileur CLR, plus un script qui exporte les variables nécessaires. Dans l'onglet `srv-N`, téléchargez et extrayez le paquet d'auto-instrumentation :
 
 ```bash
-ssh $SRV_HOST 'apt-get install -y -qq unzip'
-ssh $SRV_HOST 'mkdir -p ~/lab06/dotnet && cd ~/lab06/dotnet && \
-  curl -fsSL -o oi.tar.gz \
-  https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v1.20.0/opentelemetry-dotnet-instrumentation-linux-glibc-x64.zip'
-ssh $SRV_HOST 'cd ~/lab06/dotnet && unzip -q oi.tar.gz && ls'
+# Onglet srv-N
+apt-get install -y -qq unzip
+mkdir -p ~/lab06/dotnet && cd ~/lab06/dotnet
+curl -fsSL -o oi.tar.gz \
+  https://github.com/open-telemetry/opentelemetry-dotnet-instrumentation/releases/download/v1.20.0/opentelemetry-dotnet-instrumentation-linux-glibc-x64.zip
+unzip -q oi.tar.gz && ls
 ```
 
 ```text
@@ -340,19 +362,20 @@ LICENSE  OpenTelemetry.AutoInstrumentation.Native.so  instrument.sh  linux-x64  
 >
 > L'auto-instrumentation 1.20.0 supporte .NET 10 et 11. C'est pourquoi le service cible `net10.0`. Avec une version plus ancienne de l'auto-instrumentation, l'application ne démarrerait pas ou resterait sans spans.
 
-Depuis `clt-N`, démarrez le service .NET `pricing` sur `srv-N` via SSH au moyen du script `instrument.sh`, en configurant l'export OTLP vers le **collector** sur `clt-N` :
+Dans l'onglet `srv-N`, démarrez le service .NET `pricing` au moyen du script `instrument.sh`, en configurant l'export OTLP vers le **collector** sur `clt-N` :
 
 ```bash
-ssh $SRV_HOST 'cd ~/lab06 && \
-  OTEL_SERVICE_NAME=pricing \
-  OTEL_EXPORTER_OTLP_ENDPOINT=http://'"$CLT_HOST"':4318 \
-  OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-  OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id='"$LAB_ID"' \
-  OTEL_DOTNET_AUTO_HOME=/root/lab06/dotnet \
-  setsid nohup sh /root/lab06/dotnet/instrument.sh dotnet /root/lab06/pricing/out/pricing.dll \
-  > /tmp/pricing.log 2>&1 < /dev/null &'
-sleep 5
-ssh $SRV_HOST 'tail -3 /tmp/pricing.log'
+# Onglet srv-N
+cd ~/lab06
+OTEL_SERVICE_NAME=pricing \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://$CLT_HOST:4318 \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
+OTEL_DOTNET_AUTO_HOME=/root/lab06/dotnet \
+setsid nohup sh /root/lab06/dotnet/instrument.sh dotnet /root/lab06/pricing/out/pricing.dll \
+  > /tmp/pricing.log 2>&1 < /dev/null &
+sleep 8
+tail -3 /tmp/pricing.log
 ```
 
 ```text
@@ -363,35 +386,38 @@ info: Microsoft.Hosting.Lifetime[0]
 
 > [!NOTE]
 >
-> Contrairement aux trois autres services, le service .NET n'affiche pas de message de démarrage explicite : les lignes ci-dessus, écrites par ASP.NET Core, signalent qu'il est prêt. Le port se vérifie par un appel : `curl -s http://$SRV_HOST:8082/price`.
+> Contrairement aux trois autres services, le service .NET n'affiche pas de message de démarrage explicite : les lignes ci-dessus, écrites par ASP.NET Core, signalent qu'il est prêt. Le port se vérifie par un appel depuis l'onglet `clt-N` : `curl -s http://$SRV_HOST:8082/price`.
 
 > [!NOTE]
 >
 > Sur .NET, l'activation passe par le profileur CLR (`CORECLR_ENABLE_PROFILING`, `CORECLR_PROFILER`), que le script `instrument.sh` exporte. Le script cherche ses fichiers dans `OTEL_DOTNET_AUTO_HOME`, qui vaut par défaut `~/.otel-dotnet-auto` : sans cette variable, il échoue avec `There are no files under the location specified via OTEL_DOTNET_AUTO_HOME`.
 
-<sub>14</sub> Sur `clt-N`, testez la chaîne des trois premiers services en envoyant une requête vers `checkout` sur `srv-N:8081`, puis contrôlez les services enregistrés dans Jaeger sur `clt-N` :
+<sub>14</sub> Dans l'onglet `clt-N`, testez la chaîne des trois premiers services en envoyant une requête vers `checkout` sur `srv-N:8081`, puis contrôlez les services enregistrés dans Jaeger :
 
 ```bash
+# Onglet clt-N
 curl -s http://$SRV_HOST:8081/order
 sleep 5
-curl -s "http://localhost:16686/api/v3/services" | jq -c '.services'
+curl -s "http://localhost:16686/api/v3/services" | jq -c '.services | sort'
 ```
 
 ```json
 {"orders":"1 mug","inventory":{"sku":"1 mug","price":{"currency":"EUR","amount":12.5,"shipping":{"error":"HttpRequestException"}}}}
-{"services":["checkout","inventory","jaeger","pricing"]}
+["checkout","inventory","jaeger","pricing"]
 ```
 
 `pricing` est maintenant actif et enregistré dans Jaeger. L'appel vers `shipping` échoue encore avec `HttpRequestException` : le service PHP est déployé à la partie suivante.
 
 ## 5. PHP
 
-<sub>15</sub> Depuis le terminal de `clt-N`, installez PHP 8.3, l'extension `opentelemetry` et Composer sur `srv-N` via SSH :
+<sub>15</sub> Dans l'onglet `srv-N`, installez PHP 8.3, l'extension `opentelemetry` et Composer :
 
 ```bash
-ssh $SRV_HOST 'apt-get install -y -qq php8.3-cli php8.3-curl php8.3-xml php8.3-mbstring unzip composer php-pear php8.3-dev build-essential'
-ssh $SRV_HOST 'pecl install opentelemetry-1.1.0'
-ssh $SRV_HOST 'echo "extension=opentelemetry.so" > /etc/php/8.3/cli/conf.d/20-opentelemetry.ini; php -m | grep opentelemetry'
+# Onglet srv-N
+apt-get install -y -qq php8.3-cli php8.3-curl php8.3-xml php8.3-mbstring unzip composer php-pear php8.3-dev build-essential
+pecl install opentelemetry-1.1.0
+echo "extension=opentelemetry.so" > /etc/php/8.3/cli/conf.d/20-opentelemetry.ini
+php -m | grep opentelemetry
 ```
 
 ```text
@@ -402,11 +428,12 @@ opentelemetry
 >
 > `pecl` provient du paquet `php-pear`, et la compilation de l'extension nécessite `php8.3-dev` et les outils de compilation (`build-essential`). L'extension `opentelemetry` de PHP se compile à l'installation.
 
-L'extension seule fournit les points d'accroche ; les paquets Composer déterminent ce qui est instrumenté. Depuis `clt-N`, installez l'application et ses dépendances sur `srv-N` via SSH :
+L'extension seule fournit les points d'accroche ; les paquets Composer déterminent ce qui est instrumenté. Dans l'onglet `srv-N`, installez l'application et ses dépendances :
 
 ```bash
-ssh $SRV_HOST 'cd ~/lab06/shipping && composer install --no-interaction --no-progress 2>&1 | tail -3'
-ssh $SRV_HOST 'ls ~/lab06/shipping/vendor/open-telemetry'
+# Onglet srv-N
+cd ~/lab06/shipping && composer install --no-interaction --no-progress 2>&1 | tail -3
+ls ~/lab06/shipping/vendor/open-telemetry
 ```
 
 ```text
@@ -415,20 +442,21 @@ api  context  exporter-otlp  gen-otlp-protobuf  opentelemetry-auto-slim  sdk  se
 
 > [!NOTE]
 >
-> L'exporter OTLP en HTTP a besoin d'un client PSR-18 pour envoyer les requêtes. Le `composer.json` fourni contient donc `guzzlehttp/guzzle`. Sans lui, chaque requête lève l'avertissement `No PSR-18 clients found. Make sure to install a package providing "psr/http-client-implementation"`, et aucun span n'est envoyé.
+> Le `composer.json` fourni épingle chaque paquet à une version exacte : une contrainte comme `^1.7` laisserait Composer installer la dernière version compatible, ce qui changerait les attributs `telemetry.sdk.version` observés en partie 6 d'une session à l'autre. L'exporter OTLP en HTTP a besoin d'un client PSR-18 pour envoyer les requêtes, d'où la présence de `guzzlehttp/guzzle`. Sans lui, chaque requête lève l'avertissement `No PSR-18 clients found. Make sure to install a package providing "psr/http-client-implementation"`, et aucun span n'est envoyé.
 
-<sub>16</sub> Depuis `clt-N`, démarrez le service PHP `shipping` sur `srv-N` via SSH avec le serveur intégré de PHP, en activant l'autoload et en configurant l'export OTLP vers le **collector** sur `clt-N` :
+<sub>16</sub> Dans l'onglet `srv-N`, démarrez le service PHP `shipping` avec le serveur intégré de PHP, en activant l'autoload et en configurant l'export OTLP vers le **collector** sur `clt-N` :
 
 ```bash
-ssh $SRV_HOST "cd ~/lab06/shipping && \
-  OTEL_PHP_AUTOLOAD_ENABLED=true \
-  OTEL_SERVICE_NAME=shipping \
-  OTEL_EXPORTER_OTLP_ENDPOINT=http://$CLT_HOST:4318 \
-  OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
-  OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
-  setsid nohup php -S 0.0.0.0:8083 -t public > /tmp/shipping.log 2>&1 < /dev/null &"
-sleep 4
-ssh $SRV_HOST 'tail -2 /tmp/shipping.log'
+# Onglet srv-N
+cd ~/lab06/shipping
+OTEL_PHP_AUTOLOAD_ENABLED=true \
+OTEL_SERVICE_NAME=shipping \
+OTEL_EXPORTER_OTLP_ENDPOINT=http://$CLT_HOST:4318 \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
+setsid nohup php -S 0.0.0.0:8083 -t public > /tmp/shipping.log 2>&1 < /dev/null &
+sleep 5
+tail -1 /tmp/shipping.log
 ```
 
 ```text
@@ -439,17 +467,18 @@ ssh $SRV_HOST 'tail -2 /tmp/shipping.log'
 >
 > En PHP, l'activation repose sur deux éléments indispensables : l'extension `opentelemetry` fournit les points d'accroche au niveau du moteur d'exécution, et la variable `OTEL_PHP_AUTOLOAD_ENABLED=true` déclenche l'enregistrement automatique du SDK à chaque requête entrante.
 
-Sur `clt-N`, testez la cascade complète des quatre services en appelant `checkout` sur `srv-N:8081`, puis vérifiez l'enregistrement de l'ensemble des services dans Jaeger sur `clt-N` :
+Dans l'onglet `clt-N`, testez la cascade complète des quatre services en appelant `checkout` sur `srv-N:8081`, puis vérifiez l'enregistrement de l'ensemble des services dans Jaeger :
 
 ```bash
+# Onglet clt-N
 curl -s http://$SRV_HOST:8081/order
 sleep 5
-curl -s "http://localhost:16686/api/v3/services" | jq -c '.services'
+curl -s "http://localhost:16686/api/v3/services" | jq -c '.services | sort'
 ```
 
 ```json
 {"orders":"1 mug","inventory":{"sku":"1 mug","price":{"currency":"EUR","amount":12.5,"shipping":{"carrier":"colissimo","eta_days":2}}}}
-{"services":["checkout","inventory","jaeger","pricing","shipping"]}
+["checkout","inventory","jaeger","pricing","shipping"]
 ```
 
 > [!NOTE]
@@ -458,16 +487,32 @@ curl -s "http://localhost:16686/api/v3/services" | jq -c '.services'
 
 ## 6. Trace multi-langages et comparaison
 
-<sub>17</sub> Sur `clt-N`, envoyez quelques requêtes vers `srv-N` puis ouvrez Jaeger dans le navigateur (`http://$CLT_HOST:16686` ou `http://localhost:16686`) et sélectionnez le service `checkout`. Une requête produit une trace unique à travers les quatre langages, grâce au propagateur W3C `tracecontext`, actif par défaut dans les quatre **agents** :
+<sub>17</sub> Dans l'onglet `clt-N`, générez du trafic applicatif. L'entrée de la chaîne est le service `checkout` : il écoute sur le port `8081` de `srv-N` et répond à `GET /order`. Une seule requête déclenche les quatre appels en cascade et renvoie la réponse complète :
+
+```bash
+# Onglet clt-N
+curl -s http://$SRV_HOST:8081/order
+```
+
+Pour disposer de plusieurs traces à comparer, envoyez cinq requêtes à la suite. La redirection vers `/dev/null` garde le terminal lisible ; chaque appel produit une trace distincte dans Jaeger, et les cinq secondes d'attente laissent aux exporteurs OTLP le temps d'envoyer les spans au **collector** avant toute interrogation :
+
+```bash
+# Onglet clt-N
+for i in $(seq 5); do curl -s http://$SRV_HOST:8081/order > /dev/null; done
+sleep 5
+```
+
+<sub>18</sub> Ouvrez ensuite Jaeger dans le navigateur (`http://$CLT_HOST:16686` ou, depuis l'onglet `clt-N`, `http://localhost:16686`) et sélectionnez le service `checkout`. Une requête produit une trace unique à travers les quatre langages, grâce au propagateur W3C `tracecontext`, actif par défaut dans les quatre **agents** :
 
 ![Traces du service checkout dans Jaeger](img/lab06-jaeger-services.png)
 
-Depuis `clt-N`, interrogez l'API de Jaeger pour analyser les types de spans composant la trace :
+Toujours dans l'onglet `clt-N`, interrogez l'API de Jaeger pour analyser les types de spans composant la trace :
 
 ```bash
-for i in $(seq 5); do curl -s http://$SRV_HOST:8081/order > /dev/null; done
-sleep 5
-curl -s "http://localhost:16686/api/v3/traces?query.service_name=checkout&query.startTimeMin=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
+# Onglet clt-N
+MIN=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+MAX=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)
+curl -s "http://localhost:16686/api/v3/traces?query.service_name=checkout&query.startTimeMin=$MIN&query.startTimeMax=$MAX" \
   | jq -r '[.result.resourceSpans[].scopeSpans[].spans[] | "\(.kind) \(.name)"] | unique | .[]' | sort
 ```
 
@@ -480,13 +525,14 @@ curl -s "http://localhost:16686/api/v3/traces?query.service_name=checkout&query.
 3 GET
 ```
 
-<sub>18</sub> Les kinds se lisent ainsi : `2` désigne un span serveur, `3` un span client, et `1` un span interne. On retrouve les quatre spans serveur (un par service et par langage) ainsi que les spans client qui les relient (regroupés sous la ligne `3 GET` par le filtre `unique`). Le span interne `{closure}` est produit par le middleware de Slim côté PHP :
+<sub>19</sub> Les kinds se lisent ainsi : `2` désigne un span serveur, `3` un span client, et `1` un span interne. On retrouve les quatre spans serveur (un par service et par langage) ainsi que les spans client qui les relient (regroupés sous la ligne `3 GET` par le filtre `unique`). Le span interne `{closure}` est produit par le middleware de Slim côté PHP :
 
 ![Waterfall d'une trace à quatre langages](img/lab06-jaeger-trace-4langages.png)
 
-Sur `clt-N`, comparez maintenant les attributs de ressource collectés par Jaeger pour chaque service :
+Dans l'onglet `clt-N`, comparez maintenant les attributs de ressource collectés par Jaeger pour chaque service :
 
 ```bash
+# Onglet clt-N
 curl -s "http://localhost:16686/api/v3/traces?query.service_name=checkout&query.startTimeMin=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
   | jq -r '[.result.resourceSpans[].resource.attributes[] | "\(.key)=\(.value.stringValue // .value.intValue)"] | unique | .[]' | sort | grep -E "telemetry|service.name|deployment"
 ```
@@ -509,17 +555,17 @@ telemetry.sdk.language=java
 telemetry.sdk.language=php
 telemetry.sdk.language=python
 telemetry.sdk.name=opentelemetry
-telemetry.sdk.version=1.17.0
+telemetry.sdk.version=1.19.0
 telemetry.sdk.version=1.21.0
 telemetry.sdk.version=1.45.2
 telemetry.sdk.version=1.68.0
 ```
 
-<sub>19</sub> Trois différences sont notables :
+<sub>20</sub> Trois différences sont notables :
 
 - **`telemetry.sdk.language`** vaut `java`, `python`, `dotnet` ou `php` selon le service ;
 - **les noms de spans** varient : Java produit `GET /order`, Python `GET /stock`, .NET `GET /price` et PHP `GET /ship`, chaque instrumentation appliquant les conventions de son framework HTTP ;
-- **les versions de SDK** varient également (`1.68.0` pour l'**agent** Java, `1.45.2` pour le SDK Python, `1.21.0` pour le SDK .NET, `1.17.0` pour le SDK PHP), chaque écosystème suivant son propre cycle de publication.
+- **les versions de SDK** varient également (`1.68.0` pour l'**agent** Java, `1.45.2` pour le SDK Python, `1.21.0` pour le SDK .NET, `1.19.0` pour le SDK PHP), chaque écosystème suivant son propre cycle de publication.
 
 > [!NOTE]
 >
@@ -527,40 +573,45 @@ telemetry.sdk.version=1.68.0
 
 ## Cleanup
 
-Le cleanup remet les deux machines dans leur état initial.
+Le cleanup arrête les quatre services applicatifs et les conteneurs, puis libère les ports des deux machines. Les paquets installés peuvent rester : ce sont les processus en cours d'exécution qu'il faut arrêter.
 
-<sub>20</sub> Depuis le terminal de `clt-N`, arrêtez les quatre services applicatifs sur `srv-N` via SSH et désinstallez les paquets ajoutés :
+<sub>21</sub> Dans l'onglet `srv-N`, arrêtez les quatre services applicatifs, puis retirez le dossier de travail et l'extension PHP :
 
 ```bash
-ssh $SRV_HOST 'pkill -f "[j]ava.*checkout"; pkill -f "[i]nventory.py"; \
-  pkill -f "[p]ricing.dll"; pkill -f "[p]hp -S"'
-ssh $SRV_HOST 'rm -rf ~/lab06 /usr/share/dotnet /usr/local/bin/dotnet'
-ssh $SRV_HOST 'pecl uninstall opentelemetry; rm -f /etc/php/8.3/cli/conf.d/20-opentelemetry.ini'
-ssh $SRV_HOST 'apt-get purge -y openjdk-21-jdk-headless python3-venv php8.3-cli php8.3-curl php8.3-xml php8.3-mbstring composer unzip php-pear php8.3-dev build-essential'
+# Onglet srv-N
+pkill -f "[j]ava.*checkout"; pkill -f "[i]nventory.py"; \
+  pkill -f "[p]ricing.dll"; pkill -f "[p]hp -S"
+rm -rf ~/lab06 /usr/share/dotnet /usr/local/bin/dotnet
+pecl uninstall opentelemetry; rm -f /etc/php/8.3/cli/conf.d/20-opentelemetry.ini
 ```
 
-Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell SSH qui exécute la commande.
+Les services étaient lancés en `nohup`, sans service systemd : `pkill` suffit. Les motifs sont écrits avec des crochets (par exemple `[j]ava.*checkout` ou `[i]nventory.py`) pour éviter que `pkill -f` ne cible le shell qui exécute la commande. Les paquets `apt` installés pour le lab, y compris le JRE tiré comme dépendance, restent en place : ils n'occupent aucun port et ne gênent pas les labs suivants. L'extension PECL est retirée, elle, parce que son fichier `20-opentelemetry.ini` l'activerait pour tous les appels à `php` sur la machine.
 
-<sub>21</sub> Depuis `clt-N`, vérifiez par SSH que les processus applicatifs sont arrêtés sur `srv-N` :
+<sub>22</sub> Toujours dans l'onglet `srv-N`, vérifiez qu'aucun processus applicatif ne tourne et que les quatre ports sont libres :
 
 ```bash
-ssh $SRV_HOST 'pgrep -af "[j]ava.*checkout|[i]nventory.py|[p]ricing.dll|[p]hp -S" || echo "aucun service"'
+# Onglet srv-N
+pgrep -af "[j]ava.*checkout|[i]nventory.py|[p]ricing.dll|[p]hp -S" || echo "aucun service"
+ss -ltn | grep -E ':(8080|8081|8082|8083) ' || echo "ports applicatifs libres"
 ```
 
 ```text
 aucun service
+ports applicatifs libres
 ```
 
-Sur `clt-N`, arrêtez les conteneurs du **collector** et de Jaeger puis supprimez le dossier de travail :
+Dans l'onglet `clt-N`, arrêtez les conteneurs du **collector** et de Jaeger puis supprimez le dossier de travail :
 
 ```bash
+# Onglet clt-N
 cd ~/lab06 && docker compose down -v
 rm -rf ~/lab06
 ```
 
-<sub>22</sub> Sur `clt-N`, vérifiez que les ports locaux 16686 et 4318 sont libérés :
+<sub>23</sub> Enfin, dans l'onglet `clt-N`, vérifiez que les ports locaux 16686 et 4318 sont libérés :
 
 ```bash
+# Onglet clt-N
 ss -ltn | grep -E ':(16686|4318) ' || echo "ports libres"
 ```
 

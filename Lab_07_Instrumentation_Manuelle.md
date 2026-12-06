@@ -132,7 +132,7 @@ Pour produire des traces, une application doit initialiser un `TracerProvider`. 
 
 > [!NOTE]
 >
-> Pour les participants non familiers de Python ou du SDK OpenTelemetry, voici le rôle des cinq composants manipulés. Tous vivent dans le programme instrumenté : ce sont des objets créés en mémoire par le process Python de `shop` ou d'`inventory`, et le **collector** n'y participe pas.
+> Pour les participants non familiers de Python ou du SDK OpenTelemetry, voici le rôle des cinq éléments manipulés, quatre objets du SDK et l'appel qui installe le fournisseur. Tous vivent dans le programme instrumenté : ce sont des objets créés en mémoire par le process Python de `shop` ou d'`inventory`, et le **collector** n'y participe pas.
 >
 > La `Resource` décrit l'entité émettrice avec des attributs (`service.name`, `service.version`, `deployment.environment.name`) qui sont automatiquement attachés à chaque span produit.
 >
@@ -142,7 +142,7 @@ Pour produire des traces, une application doit initialiser un `TracerProvider`. 
 >
 > L'`OTLPSpanExporter` est le client qui transmet ces lots au **collector** en HTTP/protobuf sur le port 4318. Instancié sans paramètre, il lit la variable d'environnement standard `OTEL_EXPORTER_OTLP_ENDPOINT` définie dans `compose.yaml`.
 >
-> Enfin, `trace.set_tracer_provider` déclare ce `TracerProvider` comme le fournisseur global du process Python : tout module du programme peut ensuite obtenir un traceur avec `trace.get_tracer()`.
+> Enfin, l'appel `trace.set_tracer_provider(provider)` enregistre ce `TracerProvider` comme le fournisseur global du process Python : tout module du programme peut ensuite obtenir un traceur avec `trace.get_tracer()`.
 
 Sur `clt-N`, créez `app/telemetry.py` :
 

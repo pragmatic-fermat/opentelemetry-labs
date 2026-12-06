@@ -20,7 +20,7 @@ Le lab fait dialoguer deux machines :
 - `clt-N` héberge le **collector** OpenTelemetry et le backend Jaeger (stack Docker Compose).
 - `srv-N` héberge les quatre runtimes applicatifs natifs (Java, Python, .NET, PHP) et leurs **agents** d'auto-instrumentation respectifs.
 
-Le participant travaille exclusivement depuis le terminal web de `clt-N`. Toutes les opérations sur `srv-N` sont menées via SSH sans mot de passe depuis ce terminal.
+Le lab se déroule dans deux onglets de terminal web : l'onglet `clt-N` pour les backends et les requêtes, l'onglet `srv-N` pour les quatre runtimes et leurs **agents**. Les variables `LAB_ID`, `CLT_HOST` et `SRV_HOST` sont définies dans les deux, et le dépôt est cloné sur les deux machines : aucune commande SSH ni copie SCP n'est nécessaire. Chaque bloc de commandes de l'énoncé porte un commentaire `# Onglet clt-N` ou `# Onglet srv-N`.
 
 ## Rejeux du 22 et du 23 novembre 2026 (clt-0 et srv-0)
 
@@ -33,6 +33,23 @@ Le rejeu complet a été déroulé depuis `clt-0` en pilotant `srv-0`, et confir
 - **Partie 5 (PHP)** : installation de PHP 8.3-cli et des outils de compilation, installation PECL de l'extension `opentelemetry-1.1.0`, `composer install` dans `shipping`, démarrage du serveur intégré. Quatrième appel : la chaîne complète répond avec succès (`carrier: colissimo`, `eta_days: 2`). Les cinq services (`checkout`, `inventory`, `pricing`, `shipping`, `jaeger`) sont présents dans Jaeger.
 - **Partie 6 (Traces multi-langages)** : 5 requêtes envoyées, extraction des spans de la trace (les 4 spans serveur, les spans client dédoublonnés sous `3 GET`, et le span interne `{closure}` de Slim). Comparaison des attributs de ressource confirmant l'homogénéité du modèle sémantique malgré quatre runtimes et versions de SDK différentes.
 - **Cleanup** : arrêt des processus avec `pkill`, purge des paquets sur `srv-0`, arrêt de la stack Compose sur `clt-0`. Tous les ports (8080, 8081, 8082, 8083, 4318, 16686) redeviennent libres.
+
+## Rejeu du 6 décembre 2026 (clt-0 et srv-0)
+
+Troisième rejeu complet, en deux onglets directs (`clt-0` et `srv-0`) sans SSH entre les machines. Parcours intégral : stack Compose, copie locale des sources depuis le clone de `srv-0`, installation et instrumentation des quatre runtimes, cinq requêtes, analyse des spans et des attributs, cleanup des deux machines.
+
+Résultats conformes au texte : les quatre appels en cascade renvoient la réponse complète (`carrier: colissimo`, `eta_days: 2`), les cinq services sont enregistrés dans Jaeger, les types de spans (`1 {closure}`, quatre `2 GET /...`, `3 GET`) et les attributs `telemetry.*` sont ceux de l'énoncé. Cleanup : plus aucun processus applicatif, ports 8080 à 8083, 16686 et 4318 libres.
+
+Corrections apportées à la suite de ce rejeu :
+
+- **Deux onglets au lieu de SSH** : l'énoncé faisait piloter `srv-N` par `ssh $SRV_HOST` et `scp` depuis `clt-N`. Il utilise désormais deux onglets de terminal web, avec un commentaire `# Onglet clt-N` ou `# Onglet srv-N` en tête de chaque bloc et une phrase qui annonce l'onglet. Le `scp` devient un `cp` depuis `/root/opentelemetry-labs` présent sur `srv-N`. Toutes les commandes ont été rejouées telles quelles dans l'onglet correspondant.
+- **Point `<sub>7</sub> détaillé** : l'affirmation « une requête produit quatre lignes de log séparées » était inexacte. Le test sans instrumentation montre des volumes très différents : Java n'écrit qu'une ligne au démarrage, Flask une ligne `GET /stock` par requête, ASP.NET Core plusieurs lignes, le serveur PHP trois lignes. Le texte décrit les quatre fichiers `/tmp/*.log`, l'absence d'identifiant commun et l'absence de span dans Jaeger, et un encart explique ce que l'auto-instrumentation apporte.
+- **Partie 6, lancement des requêtes détaillé** : le texte « envoyez quelques requêtes vers `srv-N` » ne disait pas comment. Il précise maintenant l'entrée de chaîne (`checkout`, `srv-N:8081`, `GET /order`), donne un `curl` simple puis la boucle de cinq requêtes, et explique la redirection vers `/dev/null`.
+- **`config/lab06/inventory.py`** : `jsonify` triait les clés et ajoutait un saut de ligne, ce qui donnait `{"price":...,"sku":...}` au lieu des sorties JSON annoncées. Le service renvoie maintenant un JSON compact avec les clés dans l'ordre (`sku` puis `price`), conforme aux quatre réponses attendues du lab.
+- **`config/lab06/shipping/composer.json`** : les contraintes `^1.7`, `^1.2`, `^4.14` laissaient Composer installer 1.19.0, 1.7.0 et 4.16.1, d'où `telemetry.sdk.version=1.19.0` au lieu du `1.17.0` annoncé. Les sept paquets sont épinglés à des versions exactes, le tableau des versions et la sortie attendue sont mis à jour.
+- **Sorties intermédiaires corrigées** : le log Python n'affiche pas « inventory listening on 8080 » mais les deux lignes de Flask ; le log Java affiche d'abord les lignes de l'agent, d'où le remplacement de `tail -2` par `grep listening` et un `sleep 8` ; les listes de services Jaeger ne sont pas ordonnées, d'où l'ajout de `| sort` dans les `jq` et des tableaux triés dans les sorties attendues ; `tail -1` suffit pour le serveur PHP au démarrage.
+
+Vérifications complémentaires, sans modification de l'énoncé : `tail -3 /tmp/pricing.log` donne bien les trois lignes ASP.NET Core annoncées ; le test sans instrumentation confirme qu'aucun span n'est émis (les traces visibles dans Jaeger sont celles des requêtes instrumentées précédentes) ; le diagramme Mermaid unique du lab a un frontmatter valide et rend correctement.
 
 ## Pièges constatés et corrections appliquées
 

@@ -240,7 +240,7 @@ OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
 OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
 setsid nohup java -javaagent:./java/opentelemetry-javaagent.jar -cp . checkout \
   > /tmp/checkout.log 2>&1 < /dev/null &
-sleep 8
+sleep 10
 grep listening /tmp/checkout.log
 ```
 

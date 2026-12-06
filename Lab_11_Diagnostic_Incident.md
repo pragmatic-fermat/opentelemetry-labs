@@ -149,17 +149,18 @@ service:
     logs:
       exporters: [debug, opensearch, otlphttp/grafana_cloud]
 EOF
+chmod 600 /root/lab11/grafana-cloud-extras.yml
 cat > /root/lab11/compose.grafana-cloud.yaml <<'EOF'
 # Monte la configuration grafana-cloud-extras.yml a la place du fichier
 # extras de la Demo : le fichier avec le jeton reste hors de l'arbre Git.
 services:
   otel-collector:
     volumes:
-      - /root/lab11/grafana-cloud-extras.yml:/etc/otelcol-config-extras.yml
+      - /root/lab11/grafana-cloud-extras.yml:/etc/otelcol-config-extras.yml:ro
 EOF
 ```
 
-Validez la configuration fusionnée, comme au [lab 10](Lab_10_Exploitation.md), puis redémarrez le **collector** :
+Validez la configuration fusionnée, comme au [lab 10](Lab_10_Exploitation.md), puis recréez le **collector** pour appliquer le nouveau montage (un simple `restart` conserverait le conteneur existant et son ancien montage) :
 
 ```bash
 COMPOSE="-f compose.yaml -f compose.full.yaml -f compose.observability.yaml -f /root/lab11/compose.grafana-cloud.yaml"
@@ -167,7 +168,7 @@ docker compose $COMPOSE run --rm --no-deps otel-collector \
   validate --feature-gates=service.profilesSupport \
   --config=/etc/otelcol-config.yml --config=/etc/otelcol-config-full.yml \
   --config=/etc/otelcol-config-observability.yml --config=/etc/otelcol-config-extras.yml
-docker compose $COMPOSE restart otel-collector
+docker compose $COMPOSE up -d --force-recreate --no-deps otel-collector
 ```
 
 <sub>10</sub> À partir de là, gardez le quatrième fichier `-f` sur toutes les commandes Compose de ce lab : sans lui, un `up -d` recréerait le **collector** avec la configuration d'origine et l'export vers le cloud s'arrêterait. Les commandes des parties suivantes ne recréent rien et peuvent conserver leurs trois fichiers.

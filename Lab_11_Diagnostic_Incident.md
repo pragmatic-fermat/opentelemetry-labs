@@ -120,13 +120,14 @@ La Demo embarque ses backends, et les parties suivantes les utilisent. Vous pouv
 
 Dans le portail Grafana Cloud, ouvrez `Connections`, puis `Add new connection`, cherchez `OpenTelemetry` et cliquez sur `Install`. Laissez vides les champs `Service Namespace` et `Service Instance ID`, puis l'assistant affiche les deux valeurs à recopier : l'endpoint OTLP de votre région (`https://otlp-gateway-prod-eu-west-0.grafana.net/otlp` : le vôtre peut différer) et une variable d'en-tête de la forme `Authorization=Basic <base64>`, qui encode votre identifiant d'instance et votre jeton API.
 
-<sub>9</sub> Sur `clt-N`, recopiez ces valeurs dans `otelcol-config-extras.yml`, le fichier que la Demo charge en dernier dans la configuration de son **collector** et qui est vide par défaut : c'est l'emplacement prévu par le projet pour les backends personnels. Attention à la sémantique de fusion des fichiers successifs : ils se fusionnent clé par clé, et les listes sont remplacées, pas concaténées. Le fichier ci-dessous reprend donc les exporteurs des couches précédentes (`debug`, `otlp_grpc/jaeger`, `span_metrics`, `otlp_http/prometheus`, `opensearch`), sans quoi les backends embarqués perdraient leurs données. Il active aussi les exemplars du connecteur `span_metrics` (désactivés par défaut), qui attachent le `trace_id` du span à l'origine de chaque point de métrique dérivée : c'est le croisement métriques-vers-traces cité dans les objectifs de ce lab. L'en-tête de l'assistant s'écrit `Authorization=Basic <base64>` ; dans le fichier, il devient `Authorization: "Basic <base64>"` : remplacez le premier signe égale par deux-points et une espace.
+<sub>9</sub> Sur `clt-N`, recopiez ces valeurs dans un fichier de configuration hors de l'arbre Git de la Demo, puis montez-le dans le **collector** avec un fichier Compose additionnel. Le fichier que la Demo charge en dernier dans la configuration de son **collector** (`src/otel-collector/otelcol-config-extras.yml`) est l'emplacement prévu par le projet pour les backends personnels, mais il est suivi par Git : y écrire le jeton exposerait à un commit accidentel. Attention aussi à la sémantique de fusion des fichiers successifs : ils se fusionnent clé par clé, et les listes sont remplacées, pas concaténées. Le fichier ci-dessous reprend donc les exporteurs des couches précédentes (`debug`, `otlp_grpc/jaeger`, `span_metrics`, `otlp_http/prometheus`, `opensearch`), sans quoi les backends embarqués perdraient leurs données. Il active aussi les exemplars du connecteur `span_metrics` (désactivés par défaut), qui attachent le `trace_id` du span à l'origine de chaque point de métrique dérivée : c'est le croisement métriques-vers-traces cité dans les objectifs de ce lab. L'en-tête de l'assistant s'écrit `Authorization=Basic <base64>` ; dans le fichier, il devient `Authorization: "Basic <base64>"` : remplacez le premier signe égale par deux-points et une espace.
 
 ```bash
+mkdir -p /root/lab11
 cd ~/otel-demo
 GRAFANA_OTLP="https://otlp-gateway-prod-eu-west-0.grafana.net/otlp"   # <- endpoint de l'assistant Grafana Cloud
 GRAFANA_HEADERS="Basic MTIzNDU2NzpnbGNf..."                          # <- Authorization=Basic ... de l'assistant
-cat > src/otel-collector/otelcol-config-extras.yml <<EOF
+cat > /root/lab11/grafana-cloud-extras.yml <<EOF
 connectors:
   span_metrics:
     exemplars:
@@ -147,17 +148,28 @@ service:
     logs:
       exporters: [debug, opensearch, otlphttp/grafana_cloud]
 EOF
+cat > /root/lab11/compose.grafana-cloud.yaml <<'EOF'
+# Monte la configuration grafana-cloud-extras.yml a la place du fichier
+# extras de la Demo : le fichier avec le jeton reste hors de l'arbre Git.
+services:
+  otel-collector:
+    volumes:
+      - /root/lab11/grafana-cloud-extras.yml:/etc/otelcol-config-extras.yml
+EOF
 ```
 
 Validez la configuration fusionnée, comme au [lab 10](Lab_10_Exploitation.md), puis redémarrez le **collector** :
 
 ```bash
-docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml run --rm --no-deps otel-collector \
+COMPOSE="-f compose.yaml -f compose.full.yaml -f compose.observability.yaml -f /root/lab11/compose.grafana-cloud.yaml"
+docker compose $COMPOSE run --rm --no-deps otel-collector \
   validate --feature-gates=service.profilesSupport \
   --config=/etc/otelcol-config.yml --config=/etc/otelcol-config-full.yml \
   --config=/etc/otelcol-config-observability.yml --config=/etc/otelcol-config-extras.yml
-docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml restart otel-collector
+docker compose $COMPOSE restart otel-collector
 ```
+
+À partir de là, gardez le quatrième fichier `-f` sur toutes les commandes Compose de ce lab : sans lui, un `up -d` recréerait le **collector** avec la configuration d'origine et l'export vers le cloud s'arrêterait. Les commandes des parties suivantes ne recréent rien et peuvent conserver leurs trois fichiers.
 
 <sub>10</sub> La commande `validate` ne produit rien : la configuration fusionnée est acceptée. Attendez deux à trois minutes que le générateur de charge alimente le backend cloud, puis vérifiez dans le portail Grafana Cloud : la page de la connection liste les signaux reçus, et `Explore` donne les trois sources, Tempo (les traces du service `frontend`), Mimir (la série `traces_span_metrics_calls_total`, celle des métriques dérivées) et Loki (les logs). L'espace de noms des services de la Demo est `opentelemetry-demo`.
 
@@ -257,4 +269,4 @@ cd ~/otel-demo
 docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml down -v
 ```
 
-Le dossier `~/otel-demo` peut être conservé pour rejouer le lab. Le compte Grafana Cloud créé à la sous-section de la partie 1 reste en place après le cleanup : la télémétrie cesse d'être envoyée avec l'arrêt des conteneurs, et le jeton de la connection reste valide pour une prochaine séance.
+Le dossier `~/otel-demo` peut être conservé pour rejouer le lab. Le compte Grafana Cloud créé à la sous-section de la partie 1 reste en place après le cleanup : la télémétrie cesse d'être envoyée avec l'arrêt des conteneurs. Le jeton de la connection reste valide ; si vous ne comptez pas réutiliser le backend cloud, révoquez-le depuis la page de la connection dans le portail. Les fichiers de `/root/lab11` ne dépendent d'aucun dépôt Git : le jeton qu'ils contiennent n'y est pas versionné.

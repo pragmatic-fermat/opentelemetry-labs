@@ -339,7 +339,7 @@ curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.na
 Vérifiez ensuite l'événement attaché au span de la commande `mug` (`status == 409`), qui enregistre le stock résiduel sous forme d'attribut de l'événement :
 
 ```bash
-curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.name=="POST /orders" and (.events // [] | length) > 0)] | last | .events[] | {name: .name, attributes: [.attributes[] | "\(.key)=\(.value.intValue)"]}'
+curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.name=="POST /orders" and any(.attributes[]; .key=="order.sku" and .value.stringValue=="mug"))] | sort_by(.startTimeUnixNano) | last | .events[] | {name: .name, attributes: [.attributes[] | "\(.key)=\(.value.intValue)"]}'
 ```
 
 ```text
@@ -348,7 +348,7 @@ curl -s "$Q" | jq -c '[.result.resourceSpans[].scopeSpans[].spans[] | select(.na
 
 ### Pseudoanonymiser l'identité avant l'export
 
-<sub>16</sub> L'attribut `enduser.id` identifie l'utilisateur final. Conserver cette information en clair dans un backend d'observabilité expose des données personnelles. Plutôt que de supprimer cet attribut, vous allez le pseudoanonymiser en remplaçant sa valeur par une empreinte cryptographique déterministe : deux commandes d'un même client porteront le même pseudonyme (`2bd806c9` pour `alice`), ce qui permet de corréler ses requêtes sans stocker son identifiant réel.
+<sub>16</sub> L'attribut `enduser.id` identifie l'utilisateur final. Conserver cette information en clair dans un backend d'observabilité expose des données personnelles. Plutôt que de supprimer cet attribut, vous allez le pseudoanonymiser en remplaçant sa valeur par une empreinte cryptographique déterministe : deux commandes d'un même client porteront le même pseudonyme (`2bd806c9` pour `alice`), ce qui permet de corréler ses requêtes sans conserver `enduser.id` en clair. Dans cet exercice, l'attribut `customer.id` est volontairement laissé intact comme témoin afin de visualiser côte à côte la valeur d'origine (`alice`) et son pseudonyme (`2bd806c9`) sur le même span ; en production, un tel doublon en clair serait soit omis à la source, soit soumis à la même règle OTTL.
 
 Le **collector** lit `otelcol/config.yaml`. Créez un second fichier de configuration `otelcol/anonymize.yaml` qui insère un processor `transform` basé sur le langage OTTL :
 

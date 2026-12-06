@@ -169,21 +169,21 @@ docker compose $COMPOSE run --rm --no-deps otel-collector \
 docker compose $COMPOSE restart otel-collector
 ```
 
-À partir de là, gardez le quatrième fichier `-f` sur toutes les commandes Compose de ce lab : sans lui, un `up -d` recréerait le **collector** avec la configuration d'origine et l'export vers le cloud s'arrêterait. Les commandes des parties suivantes ne recréent rien et peuvent conserver leurs trois fichiers.
+<sub>10</sub> À partir de là, gardez le quatrième fichier `-f` sur toutes les commandes Compose de ce lab : sans lui, un `up -d` recréerait le **collector** avec la configuration d'origine et l'export vers le cloud s'arrêterait. Les commandes des parties suivantes ne recréent rien et peuvent conserver leurs trois fichiers.
 
-<sub>10</sub> La commande `validate` ne produit rien : la configuration fusionnée est acceptée. Attendez deux à trois minutes que le générateur de charge alimente le backend cloud, puis vérifiez dans le portail Grafana Cloud : la page de la connection liste les signaux reçus, et `Explore` donne les trois sources, Tempo (les traces du service `frontend`), Mimir (la série `traces_span_metrics_calls_total`, celle des métriques dérivées) et Loki (les logs). L'espace de noms des services de la Demo est `opentelemetry-demo`.
+La commande `validate` ne produit rien : la configuration fusionnée est acceptée. Attendez deux à trois minutes que le générateur de charge alimente le backend cloud, puis vérifiez dans le portail Grafana Cloud : la page de la connection liste les signaux reçus, et `Explore` donne les trois sources, Tempo (les traces du service `frontend`), Mimir (la série `traces_span_metrics_calls_total`, celle des métriques dérivées) et Loki (les logs). L'espace de noms des services de la Demo est `opentelemetry-demo`.
 
-Le plan gratuit a des limites (séries de métriques, volume de traces et de logs) : si le portail signale un dépassement, réduisez d'abord la charge depuis l'interface du générateur (`http://localhost:8080/loadgen/`), et remontez-la pour les incidents des parties suivantes.
+<sub>11</sub> Le plan gratuit a des limites (séries de métriques, volume de traces et de logs) : si le portail signale un dépassement, réduisez d'abord la charge depuis l'interface du générateur (`http://localhost:8080/loadgen/`), et remontez-la pour les incidents des parties suivantes.
 
 ## 2. Premier incident : une panne franche
 
-<sub>11</sub> Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement. Attendez une à deux minutes que le générateur de charge produise des commandes et que la métrique dérivée atteigne Prometheus.
+Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement. Attendez une à deux minutes que le générateur de charge produise des commandes et que la métrique dérivée atteigne Prometheus.
 
-Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
+<sub>12</sub> Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
 
-<sub>12</sub> Menez le diagnostic dans l'ordre des signaux : les métriques d'abord, puis la trace, puis les logs.
+Menez le diagnostic dans l'ordre des signaux : les métriques d'abord, puis la trace, puis les logs.
 
-Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. La même lecture est possible dans Prometheus :
+<sub>13</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. La même lecture est possible dans Prometheus :
 
 ```bash
 curl -s http://localhost:9090/api/v1/query \
@@ -195,9 +195,9 @@ curl -s http://localhost:9090/api/v1/query \
 0.02279184235818292
 ```
 
-<sub>13</sub> Si la réponse est `vide`, attendez encore : la métrique dérivée apparaît avec un peu de retard après l'activation du flag. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
+Si la réponse est `vide`, attendez encore : la métrique dérivée apparaît avec un peu de retard après l'activation du flag. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
 
-Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
+<sub>14</sub> Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
 
 ```mermaid
 ---
@@ -216,19 +216,19 @@ flowchart LR
   class CAUSE ok
 ```
 
-<sub>14</sub> Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
+Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
 
-Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
+<sub>15</sub> Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
 
 ## 3. Deuxième incident : une dégradation
 
-<sub>15</sub> Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Attendez deux minutes : le lag du groupe de consommateurs monte alors que les nouvelles commandes arrivent.
+Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Attendez deux minutes : le lag du groupe de consommateurs monte alors que les nouvelles commandes arrivent.
 
-Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
+<sub>16</sub> Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
 
-<sub>16</sub> Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
+Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
 
-Interrogez le lag dans Prometheus :
+<sub>17</sub> Interrogez le lag dans Prometheus :
 
 ```bash
 curl -s http://localhost:9090/api/v1/query \
@@ -240,33 +240,33 @@ curl -s http://localhost:9090/api/v1/query \
 7946
 ```
 
-<sub>17</sub> Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
+Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
 
-Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
+<sub>18</sub> Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
 
-<sub>18</sub> Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
+Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
 
 ## 4. Troisième incident : cas libre
 
-Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
+<sub>19</sub> Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
 
-<sub>19</sub> Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
+Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
 
-Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
+<sub>20</sub> Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
 
 ## 5. Synthèse : la méthode
 
-<sub>20</sub> Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
+Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
 
-Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
+<sub>21</sub> Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
 
 ## Cleanup
 
-<sub>21</sub> Arrêtez et supprimez la Demo et ses volumes :
+Arrêtez et supprimez la Demo et ses volumes :
 
 ```bash
 cd ~/otel-demo
 docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml down -v
 ```
 
-Le dossier `~/otel-demo` peut être conservé pour rejouer le lab. Le compte Grafana Cloud créé à la sous-section de la partie 1 reste en place après le cleanup : la télémétrie cesse d'être envoyée avec l'arrêt des conteneurs. Le jeton de la connection reste valide ; si vous ne comptez pas réutiliser le backend cloud, révoquez-le depuis la page de la connection dans le portail. Les fichiers de `/root/lab11` ne dépendent d'aucun dépôt Git : le jeton qu'ils contiennent n'y est pas versionné.
+<sub>22</sub> Le dossier `~/otel-demo` peut être conservé pour rejouer le lab. Le compte Grafana Cloud créé à la sous-section de la partie 1 reste en place après le cleanup : la télémétrie cesse d'être envoyée avec l'arrêt des conteneurs. Le jeton de la connection reste valide ; si vous ne comptez pas réutiliser le backend cloud, révoquez-le depuis la page de la connection dans le portail. Les fichiers de `/root/lab11` ne dépendent d'aucun dépôt Git : le jeton qu'ils contiennent n'y est pas versionné.

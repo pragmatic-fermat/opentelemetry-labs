@@ -112,15 +112,80 @@ flowchart LR
   class JAE,PROM,OS backend
 ```
 
+### Option de backend : la Connection OpenTelemetry de Grafana Cloud
+
+La Demo embarque ses backends, et les parties suivantes les utilisent. Vous pouvez lui ajouter un backend managé : Grafana Cloud regroupe les trois signaux dans un portail géré (Tempo pour les traces, Mimir pour les métriques, Loki pour les logs), et son assistant de connexion, la **Connection OpenTelemetry**, fournit l'endpoint OTLP et les identifiants à recopier dans le **collector** de la Demo. D'autres backends se raccordent de la même façon (Datadog, Dynatrace notamment). Cette sous-section est optionnelle : faites-la juste après la partie 1 si vous voulez que le backend cloud reçoive aussi la télémétrie des incidents des parties 2 à 4.
+
+<sub>8</sub> La création du compte se fait depuis votre navigateur, sur votre poste : le terminal web n'ouvre pas de portail. Sur [grafana.com](https://grafana.com/), choisissez le plan gratuit (`Free`) : il n'exige pas de carte bancaire et sa capacité suffit pour une séance.
+
+Dans le portail Grafana Cloud, ouvrez `Connections`, puis `Add new connection`, cherchez `OpenTelemetry` et cliquez sur `Install`. Laissez vides les champs `Service Namespace` et `Service Instance ID`, puis l'assistant affiche les deux valeurs à recopier : l'endpoint OTLP de votre région (`https://otlp-gateway-prod-eu-west-0.grafana.net/otlp` : le vôtre peut différer) et une variable d'en-tête de la forme `Authorization=Basic <base64>`, qui encode votre identifiant d'instance et votre jeton API.
+
+<sub>9</sub> Sur `clt-N`, recopiez ces valeurs dans un fichier de configuration hors de l'arbre Git de la Demo, puis montez-le dans le **collector** avec un fichier Compose additionnel. Le fichier que la Demo charge en dernier dans la configuration de son **collector** (`src/otel-collector/otelcol-config-extras.yml`) est l'emplacement prévu par le projet pour les backends personnels, mais il est suivi par Git : y écrire le jeton exposerait à un commit accidentel. Attention aussi à la sémantique de fusion des fichiers successifs : ils se fusionnent clé par clé, et les listes sont remplacées, pas concaténées. Le fichier ci-dessous reprend donc les exporteurs des couches précédentes (`debug`, `otlp_grpc/jaeger`, `span_metrics`, `otlp_http/prometheus`, `opensearch`), sans quoi les backends embarqués perdraient leurs données. Il active aussi les exemplars du connecteur `span_metrics` (désactivés par défaut), qui attachent le `trace_id` du span à l'origine de chaque point de métrique dérivée : c'est le croisement métriques-vers-traces cité dans les objectifs de ce lab. L'en-tête de l'assistant s'écrit `Authorization=Basic <base64>` ; dans le fichier, il devient `Authorization: "Basic <base64>"` : remplacez le premier signe égale par deux-points et une espace. Enfin, la ligne qui porte le jeton commence par une espace : avec `HISTCONTROL=ignoreboth` positionné par la première ligne du bloc, elle n'est pas enregistrée dans l'historique du terminal, qui sinon garderait le jeton en clair.
+
+```bash
+export HISTCONTROL=ignoreboth
+mkdir -p /root/lab11
+cd ~/otel-demo
+GRAFANA_OTLP="https://otlp-gateway-prod-eu-west-0.grafana.net/otlp"   # <- endpoint de l'assistant Grafana Cloud
+ GRAFANA_HEADERS="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton : la ligne commence par une espace
+cat > /root/lab11/grafana-cloud-extras.yml <<EOF
+connectors:
+  span_metrics:
+    exemplars:
+      enabled: true
+
+exporters:
+  otlp_http/grafana_cloud:
+    endpoint: "$GRAFANA_OTLP"
+    headers:
+      Authorization: "$GRAFANA_HEADERS"
+
+service:
+  pipelines:
+    traces:
+      exporters: [debug, otlp_grpc/jaeger, span_metrics, otlp_http/grafana_cloud]
+    metrics:
+      exporters: [debug, otlp_http/prometheus, otlp_http/grafana_cloud]
+    logs:
+      exporters: [debug, opensearch, otlp_http/grafana_cloud]
+EOF
+chmod 600 /root/lab11/grafana-cloud-extras.yml
+cat > /root/lab11/compose.grafana-cloud.yaml <<'EOF'
+# Monte la configuration grafana-cloud-extras.yml a la place du fichier
+# extras de la Demo : le fichier avec le jeton reste hors de l'arbre Git.
+services:
+  otel-collector:
+    volumes:
+      - /root/lab11/grafana-cloud-extras.yml:/etc/otelcol-config-extras.yml:ro
+EOF
+```
+
+Validez la configuration fusionnée, comme au [lab 10](Lab_10_Exploitation.md), puis recréez le **collector** pour appliquer le nouveau montage (un simple `restart` conserverait le conteneur existant et son ancien montage) :
+
+```bash
+COMPOSE="-f compose.yaml -f compose.full.yaml -f compose.observability.yaml -f /root/lab11/compose.grafana-cloud.yaml"
+docker compose $COMPOSE run --rm --no-deps otel-collector \
+  validate --feature-gates=service.profilesSupport \
+  --config=/etc/otelcol-config.yml --config=/etc/otelcol-config-full.yml \
+  --config=/etc/otelcol-config-observability.yml --config=/etc/otelcol-config-extras.yml
+docker compose $COMPOSE up -d --force-recreate --no-deps otel-collector
+```
+
+<sub>10</sub> À partir de là, gardez le quatrième fichier `-f` sur toutes les commandes Compose de ce lab : sans lui, un `up -d` recréerait le **collector** avec la configuration d'origine et l'export vers le cloud s'arrêterait. Les commandes des parties suivantes ne recréent rien et peuvent conserver leurs trois fichiers.
+
+La commande `validate` ne produit rien : la configuration fusionnée est acceptée. Attendez deux à trois minutes que le générateur de charge alimente le backend cloud, puis vérifiez dans le portail Grafana Cloud : la page de la connection liste les signaux reçus, et `Explore` donne les trois sources, Tempo (les traces du service `frontend`), Mimir (la série `traces_span_metrics_calls_total`, celle des métriques dérivées) et Loki (les logs). L'espace de noms des services de la Demo est `opentelemetry-demo`.
+
+<sub>11</sub> Le plan gratuit a des limites (séries de métriques, volume de traces et de logs) : si le portail signale un dépassement, réduisez d'abord la charge depuis l'interface du générateur (`http://localhost:8080/loadgen/`), et remontez-la pour les incidents des parties suivantes.
+
 ## 2. Premier incident : une panne franche
 
 Dans l'interface feature flags (`http://localhost:8080/feature`), activez le flag `paymentFailure` et choisissez la variante `100 %` : le service `payment` refuse alors chaque demande de paiement. Attendez une à deux minutes que le générateur de charge produise des commandes et que la métrique dérivée atteigne Prometheus.
 
-<sub>8</sub> Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
+<sub>12</sub> Le symptôme est visible côté utilisateur : la commande échoue à l'étape du paiement, et la boutique affiche que le paiement n'a pas pu être traité.
 
 Menez le diagnostic dans l'ordre des signaux : les métriques d'abord, puis la trace, puis les logs.
 
-<sub>9</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. La même lecture est possible dans Prometheus :
+<sub>13</sub> Dans Grafana, le panneau `Error Rate by Span Name` montre le taux d'erreur des spans `charge` du service `payment` qui monte. La même lecture est possible dans Prometheus :
 
 ```bash
 curl -s http://localhost:9090/api/v1/query \
@@ -134,7 +199,7 @@ curl -s http://localhost:9090/api/v1/query \
 
 Si la réponse est `vide`, attendez encore : la métrique dérivée apparaît avec un peu de retard après l'activation du flag. Dans Jaeger, filtrez les traces du service `payment` avec le filtre d'erreurs : le span `charge` porte le message d'erreur renvoyé par le service. Dans les logs corrélés (Grafana, source OpenSearch), l'entrée d'avertissement de `payment` porte le `traceId` de la trace fautive, à reporter dans la recherche de Jaeger.
 
-<sub>10</sub> Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
+<sub>14</sub> Le schéma suivant montre la chaîne du diagnostic, du symptôme côté utilisateur à la cause dans le service :
 
 ```mermaid
 ---
@@ -155,17 +220,17 @@ flowchart LR
 
 Notez le compte rendu de l'incident : symptôme (paiement refusé), preuves (métrique d'erreur, trace en erreur, log), cause (le service payment), correctif proposé (désactiver le flag).
 
-<sub>11</sub> Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
+<sub>15</sub> Désactivez le flag et vérifiez la reprise : le taux d'erreur retombe, et les commandes passent à nouveau.
 
 ## 3. Deuxième incident : une dégradation
 
 Ici, pas d'erreur visible : le site répond, mais les commandes s'accumulent. Activez le flag `kafkaQueueProblems` et choisissez la variante `1sec` : le consommateur `fraud-detection` attend une seconde par message consommé, tandis que `checkout` continue de produire au même rythme. Attendez deux minutes : le lag du groupe de consommateurs monte alors que les nouvelles commandes arrivent.
 
-<sub>12</sub> Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
+<sub>16</sub> Le diagnostic passe par les durées et non par les erreurs : dans Jaeger, triez les traces de `checkout` par durée décroissante, ou cherchez les traces plus lentes qu'une seconde. Les spans de publication du sujet `orders` s'allongent, et la trace montre le span qui prend le temps.
 
 Les métriques confirment : dans Grafana, le panneau `Average Duration by Span Name` montre la hausse sur les spans de publication. Le lag du groupe de consommateurs, exposé par le receiver `kafkametrics` du **collector**, monte dans Prometheus. Les logs de `fraud-detection` répètent `Consumer processing delayed: sleeping 1000ms` avec le `trace_id` du message en cours.
 
-<sub>13</sub> Interrogez le lag dans Prometheus :
+<sub>17</sub> Interrogez le lag dans Prometheus :
 
 ```bash
 curl -s http://localhost:9090/api/v1/query \
@@ -179,23 +244,23 @@ curl -s http://localhost:9090/api/v1/query \
 
 Le chiffre exact dépend du trafic : c'est sa croissance tant que le flag est actif qui compte, pas sa valeur absolue.
 
-<sub>14</sub> Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
+<sub>18</sub> Notez la différence avec le premier incident : l'absence d'erreur ne veut pas dire absence de problème. Le signal de diagnostic est la latence, et ici le lag, pas le taux d'erreur.
 
 Désactivez le flag et vérifiez le retour à la normale : les durées reviennent à leur niveau habituel.
 
 ## 4. Troisième incident : cas libre
 
-<sub>15</sub> Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
+<sub>19</sub> Choisissez un flag parmi ceux de la Demo (`productCatalogFailure`, `emailMemoryLeak`, `imageSlowLoad`, `productCatalogLockContention`, etc.), appliquez la méthode du premier incident de bout en bout, sans guide : observer le symptôme sur la boutique, formuler une hypothèse, la vérifier dans les trois signaux, nommer la cause.
 
 Un nom de flag ne dit pas tout : `cartFailure` ne fait pas échouer l'ajout au panier, il remplace le magasin du panier par un hôte injoignable, ce qui bloque le vidage du panier et se traduit par un délai d'attente. C'est le genre d'écart qu'un diagnostic aux trois signaux révèle, et qu'une lecture du seul intitulé du flag laisserait passer.
 
-<sub>16</sub> Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
+<sub>20</sub> Rédigez le compte rendu court : symptôme, preuves, cause, correctif proposé. Assumez un diagnostic incomplet : si la preuve manque (traces échantillonnées, logs absents), dites ce qui manque et pourquoi.
 
 ## 5. Synthèse : la méthode
 
 Comparez les chemins suivis par les participants : les signaux consultés ne sont pas toujours les mêmes, mais l'ordre l'est. Formalisez la méthode en cinq étapes : observer le symptôme côté utilisateur, circonscrire le service avec les métriques, isoler la cause avec la trace, confirmer avec le log, proposer un correctif.
 
-<sub>17</sub> Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
+<sub>21</sub> Les limites de la méthode : les trous de collecte (un service sans logs ou sans traces), l'échantillonnage (une trace lente peut disparaître si elle est échantillonnée en amont), et les dépendances invisibles (un service en aval absent des traces). La confrontation à un cas où la télémétrie manque montre pourquoi l'exploitation d'un **collector** (lab 10) conditionne le diagnostic.
 
 ## Cleanup
 
@@ -206,4 +271,4 @@ cd ~/otel-demo
 docker compose -f compose.yaml -f compose.full.yaml -f compose.observability.yaml down -v
 ```
 
-<sub>18</sub> Le dossier `~/otel-demo` peut être conservé pour rejouer le lab.
+<sub>22</sub> Le dossier `~/otel-demo` peut être conservé pour rejouer le lab. Le compte Grafana Cloud créé à la sous-section de la partie 1 reste en place après le cleanup : la télémétrie cesse d'être envoyée avec l'arrêt des conteneurs. Le jeton de la connection reste valide ; si vous ne comptez pas réutiliser le backend cloud, révoquez-le depuis la page de la connection dans le portail. Les fichiers de `/root/lab11` ne dépendent d'aucun dépôt Git : le jeton qu'ils contiennent n'y est pas versionné.

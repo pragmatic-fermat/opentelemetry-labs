@@ -138,7 +138,7 @@ Pour produire des traces, une application doit initialiser un `TracerProvider`. 
 >
 > Le `TracerProvider` est le réglage central du SDK dans ce programme. Créé une seule fois au démarrage, il fabrique les traceurs (`Tracer`), les objets que le code demande pour ouvrir un span, et il sait quoi faire des spans terminés grâce aux processors qui lui sont ajoutés.
 >
-> Le `BatchSpanProcessor` est l'un de ces processors, exécuté par un travail en arrière-plan du programme lui-même : chaque span terminé est déposé dans une file d'attente tenue en mémoire vive du process, puis regroupé par lots et envoyé, toutes les cinq secondes par défaut. Ce n'est donc ni un process à part ni le **collector** : l'objectif est de ne pas faire un appel réseau à chaque fin de span.
+> Le `BatchSpanProcessor` est l'un de ces processors, exécuté par un travail en arrière-plan du programme lui-même : chaque span terminé est déposé dans une file d'attente tenue en mémoire vive du process, puis regroupé par lots et envoyé périodiquement, toutes les cinq secondes par défaut, ou plus tôt si le lot maximal est atteint. Ce n'est donc ni un process à part ni le **collector** : l'objectif est de ne pas faire un appel réseau à chaque fin de span.
 >
 > L'`OTLPSpanExporter` est le client qui transmet ces lots au **collector** en HTTP/protobuf sur le port 4318. Instancié sans paramètre, il lit la variable d'environnement standard `OTEL_EXPORTER_OTLP_ENDPOINT` définie dans `compose.yaml`.
 >

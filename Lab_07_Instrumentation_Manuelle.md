@@ -188,6 +188,7 @@ EOF
 
 ```bash
 docker compose restart shop inventory
+sleep 3
 docker compose exec -T shop python - <<'EOF'
 import telemetry
 from opentelemetry import trace
@@ -198,6 +199,7 @@ with tracer.start_as_current_span("hello"):
     pass
 trace.get_tracer_provider().shutdown()
 EOF
+sleep 3
 ```
 
 > [!NOTE]
@@ -295,6 +297,7 @@ EOF
 
 ```bash
 docker compose restart shop inventory
+sleep 3
 ./order.sh coffee 2 alice
 ./order.sh mug 5 bob
 ./order.sh pizza
@@ -506,6 +509,7 @@ EOF
 
 ```bash
 docker compose restart shop inventory
+sleep 3
 ./order.sh coffee 2 alice
 sleep 6
 ```
@@ -583,6 +587,7 @@ Sur `clt-N`, redémarrez les services et passez une commande :
 
 ```bash
 docker compose restart shop inventory
+sleep 3
 ./order.sh coffee 2 alice
 sleep 6
 ```
@@ -740,6 +745,7 @@ EOF
 
 ```bash
 docker compose restart shop inventory
+sleep 3
 ./order.sh coffee 2 alice
 sleep 6
 ```

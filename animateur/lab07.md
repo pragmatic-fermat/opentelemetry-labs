@@ -54,6 +54,7 @@ Enrichissements et corrections apportés à la suite de ce rejeu :
 - **Distinction entre attributs personnalisés et conventions sémantiques** : affichage complet des sept attributs du span `POST /orders`, ajout de `.doubleValue` dans le filtre `jq` (pour `order.total`), encart expliquant le préfixage par domaine métier (`order.*`, `customer.*`), et ajout d'une commande `jq` vérifiant l'événement `stock.insufficient` sur la trace `mug`.
 - **Preuve sur le baggage** : ajout d'une requête `jq` listant les spans porteurs de `customer.tier`, prouvant que seul `inventory : GET /stock/{sku}` porte l'attribut après copie explicite par `span.set_attribute`.
 - **Délais d'export et script `order.sh`** : ajout de `sleep 6` après les commandes `./order.sh` précédant une requête Jaeger (le `BatchSpanProcessor` Python exporte toutes les 5 secondes par défaut), alignement de l'ordre de sortie `customer.id` / `enduser.id`, et suppression du saut de ligne de `jsonify()` dans `config/lab07/order.sh` pour afficher `{"status":"accepted","total":9.0} [201]` sur une seule ligne.
+- **Attentes après les redémarrages** : ajout de `sleep 3` après chacune des cinq commandes `docker compose restart shop inventory` et après le smoke test de la partie 2. Rejoué d'un bloc en un seul shell, la première commande `./order.sh` échouait avec `curl 56` tant que le serveur Flask n'était pas prêt, et la liste des services n'affichait pas encore `smoke-test` juste après le `shutdown()` du smoke test.
 
 ## Pièges constatés et corrections appliquées
 

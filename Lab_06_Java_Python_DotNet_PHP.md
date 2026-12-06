@@ -297,7 +297,7 @@ OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=lab6,lab.id=$LAB_ID \
 setsid nohup ~/lab06/venv/bin/opentelemetry-instrument \
   ~/lab06/venv/bin/python inventory.py > /tmp/inventory.log 2>&1 < /dev/null &
 sleep 6
-tail -2 /tmp/inventory.log
+grep -E 'Serving Flask app|Debug mode' /tmp/inventory.log
 ```
 
 ```text
@@ -494,11 +494,12 @@ curl -s "http://localhost:16686/api/v3/services" | jq -c '.services | sort'
 curl -s http://$SRV_HOST:8081/order
 ```
 
-Pour disposer de plusieurs traces à comparer, envoyez cinq requêtes à la suite. La redirection vers `/dev/null` garde le terminal lisible ; chaque appel produit une trace distincte dans Jaeger :
+Pour disposer de plusieurs traces à comparer, envoyez cinq requêtes à la suite. La redirection vers `/dev/null` garde le terminal lisible ; chaque appel produit une trace distincte dans Jaeger, et les cinq secondes d'attente laissent aux exporteurs OTLP le temps d'envoyer les spans au **collector** avant toute interrogation :
 
 ```bash
 # Onglet clt-N
 for i in $(seq 5); do curl -s http://$SRV_HOST:8081/order > /dev/null; done
+sleep 5
 ```
 
 <sub>18</sub> Ouvrez ensuite Jaeger dans le navigateur (`http://$CLT_HOST:16686` ou, depuis l'onglet `clt-N`, `http://localhost:16686`) et sélectionnez le service `checkout`. Une requête produit une trace unique à travers les quatre langages, grâce au propagateur W3C `tracecontext`, actif par défaut dans les quatre **agents** :

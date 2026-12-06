@@ -132,12 +132,17 @@ Pour produire des traces, une application doit initialiser un `TracerProvider`. 
 
 > [!NOTE]
 >
-> Pour les participants non familiers de Python ou du SDK OpenTelemetry, voici les rôles des cinq composants manipulés :
-> - `Resource` : ensemble d'attributs décrivant l'entité émettrice (`service.name`, `service.version`, `deployment.environment.name`). Ces métadonnées sont automatiquement attachées à chaque span.
-> - `TracerProvider` : fabrique centrale responsable de la création des traceurs (`Tracer`) et de l'orchestration des processeurs de spans.
-> - `BatchSpanProcessor` : processeur qui place les spans terminés dans une file d'attente en mémoire vive et les expédie par lots réguliers, évitant de pénaliser les performances de l'application avec un appel réseau à chaque fin de span.
-> - `OTLPSpanExporter` : client d'exportation qui transmet les données au **collector** en HTTP/protobuf sur le port 4318. Instancié sans paramètre, il lit automatiquement la variable d'environnement standard `OTEL_EXPORTER_OTLP_ENDPOINT` définie dans `compose.yaml`.
-> - `trace.set_tracer_provider` : déclare cette instance comme le fournisseur global du processus Python, accessible par tout module via `trace.get_tracer()`.
+> Pour les participants non familiers de Python ou du SDK OpenTelemetry, voici le rôle des cinq composants manipulés. Tous vivent dans le programme instrumenté : ce sont des objets créés en mémoire par le process Python de `shop` ou d'`inventory`, et le **collector** n'y participe pas.
+>
+> La `Resource` décrit l'entité émettrice avec des attributs (`service.name`, `service.version`, `deployment.environment.name`) qui sont automatiquement attachés à chaque span produit.
+>
+> Le `TracerProvider` est le réglage central du SDK dans ce programme. Créé une seule fois au démarrage, il fabrique les traceurs (`Tracer`), les objets que le code demande pour ouvrir un span, et il sait quoi faire des spans terminés grâce aux processors qui lui sont ajoutés.
+>
+> Le `BatchSpanProcessor` est l'un de ces processors, exécuté par un travail en arrière-plan du programme lui-même : chaque span terminé est déposé dans une file d'attente tenue en mémoire vive du process, puis regroupé par lots et envoyé, toutes les cinq secondes par défaut. Ce n'est donc ni un process à part ni le **collector** : l'objectif est de ne pas faire un appel réseau à chaque fin de span.
+>
+> L'`OTLPSpanExporter` est le client qui transmet ces lots au **collector** en HTTP/protobuf sur le port 4318. Instancié sans paramètre, il lit la variable d'environnement standard `OTEL_EXPORTER_OTLP_ENDPOINT` définie dans `compose.yaml`.
+>
+> Enfin, `trace.set_tracer_provider` déclare ce `TracerProvider` comme le fournisseur global du process Python : tout module du programme peut ensuite obtenir un traceur avec `trace.get_tracer()`.
 
 Sur `clt-N`, créez `app/telemetry.py` :
 

@@ -135,7 +135,7 @@ connectors:
       enabled: true
 
 exporters:
-  otlphttp/grafana_cloud:
+  otlp_http/grafana_cloud:
     endpoint: "$GRAFANA_OTLP"
     headers:
       Authorization: "$GRAFANA_HEADERS"
@@ -143,11 +143,11 @@ exporters:
 service:
   pipelines:
     traces:
-      exporters: [debug, otlp_grpc/jaeger, span_metrics, otlphttp/grafana_cloud]
+      exporters: [debug, otlp_grpc/jaeger, span_metrics, otlp_http/grafana_cloud]
     metrics:
-      exporters: [debug, otlp_http/prometheus, otlphttp/grafana_cloud]
+      exporters: [debug, otlp_http/prometheus, otlp_http/grafana_cloud]
     logs:
-      exporters: [debug, opensearch, otlphttp/grafana_cloud]
+      exporters: [debug, opensearch, otlp_http/grafana_cloud]
 EOF
 chmod 600 /root/lab11/grafana-cloud-extras.yml
 cat > /root/lab11/compose.grafana-cloud.yaml <<'EOF'

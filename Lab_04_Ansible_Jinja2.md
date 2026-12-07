@@ -388,7 +388,7 @@ Le template produit une configuration de **collector** qui contient :
 | Extrait du template | Explication |
 |---|---|
 | `{{ ansible_managed \| comment }}` | Une première ligne de commentaire, qui indique que le fichier est géré par Ansible. |
-| `otlp:`<br>`endpoint: 0.0.0.0:4317`<br>`endpoint: 0.0.0.0:4318` | Un receiver `otlp` (gRPC et HTTP) qui écoute sur toutes les interfaces, ports 4317 et 4318. |
+| `otlp:`<br>`protocols:`<br>`grpc:`<br>`endpoint: 0.0.0.0:4317`<br>`http:`<br>`endpoint: 0.0.0.0:4318` | Un receiver `otlp` (gRPC et HTTP) qui écoute sur toutes les interfaces, ports 4317 et 4318. |
 | `{% if otelcol_hostmetrics_enabled %}`<br>`hostmetrics:` | Si la variable `otelcol_hostmetrics_enabled` est vraie, un receiver `hostmetrics` avec `collection_interval: 30s` et les scrapers `cpu`, `load` et `memory` (écrits `cpu: {}`, etc.). |
 | `memory_limiter:`<br>`resourcedetection:`<br>`resource:`<br>`batch:` | Les processors `memory_limiter` (1 s, 256 MiB, marge de 64 MiB), `resourcedetection`, `resource` et `batch`. |
 | `resourcedetection:`<br>`detectors: [system]` | Le processor `resourcedetection` interroge la machine elle-même (détecteur `system` : nom d'hôte, système, identifiant machine) et complète la ressource avec ce qu'il trouve. |
@@ -565,8 +565,8 @@ flowchart LR
 
   subgraph OUT["Attributs apres le processor"]
     direction TB
-    OT["traces : service.name=ansible-demo conserve<br/>deployment.environment.name=lab4 impose"]
-    OM["metriques : service.name=lab4 ajoute<br/>service.instance.id=srv-N ajoute"]
+    OT["traces : service.name=ansible-demo conservé<br/>deployment.environment.name=lab4 imposé"]
+    OM["metriques : service.name=lab4 ajouté par insert<br/>service.instance.id=srv-N ajouté par insert"]
   end
 
   TR --> U

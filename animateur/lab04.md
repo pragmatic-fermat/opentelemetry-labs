@@ -166,3 +166,21 @@ Renommage du 7 décembre : les cinq sous-parties de la section Extra s'appellent
 Deux attentes de l'énoncé, modifiées le 24 novembre, se révèlent fausses avec la chronologie actuelle de la partie 4 : le retour en arrière désactive `hostmetrics` avant la dérive et le changement refusé. Après la dérive corrigée, le fichier se termine donc par `exporters: [otlp_grpc/jaeger]`, comme l'avait noté le rejeu du 21 novembre, et la correction de la ligne `otelcol_batch_timeout` fautive donne `changed=0`, puisque la configuration invalide n'a jamais été déployée. L'énoncé a été corrigé sur ces points, ainsi que sur les numéros de lignes des diffs, la ligne `# network: {}` du template, les deux lignes `timeout: 2s` du contrôle et le mot « exact » de l'encart du fast-forward.
 
 Le script de rattrapage ne rejoue pas les cinq traces de la partie 3 : l'encart ne doit donc pas promettre un état « exact » de fin de partie 3. Cela reste sans conséquence pour la partie 4, qui n'utilise pas Jaeger. La section Extra, facultative, n'a pas été rejouée.
+
+## Rejeu intégral du 7 décembre 2026, groupe 0 (clt-0 et srv-0)
+
+Rejeu complet des parties 1 à 5 et du Cleanup depuis un état propre (`main` à `e00e681`) :
+
+- **Partie 1** : démarrage de Jaeger 2.23.0 et Prometheus v3.16.0, inventaire `[otel]`, `ping` `SUCCESS`, Ubuntu 24.04, `otelcol-contrib` `absent`, `Prometheus Server is Ready.`.
+- **Partie 2** : premier lancement en `ok=4 changed=2`, second lancement immédiat en `ok=4 changed=0`, `otelcol-contrib version 0.165.0`, service `active`, ports 1777, 55679, 4317 et 4318 ouverts.
+- **Partie 3** : prévisualisation locale dans `/tmp/config-preview.yaml`, validation en conteneur (`code retour : 0`), déploiement en `ok=6 changed=2` avec handler, émission de 5 traces par `telemetrygen` depuis l'onglet de `srv-0`, réception dans Jaeger après le flush du `batch` (`5`, `deployment.environment.name=lab4`, `lab.id=0`, `host.name=srv-0`, `os.type=linux`).
+- **Partie 4** : activation de `hostmetrics` (`changed=2`, handler, `grep -c` à 2, 12 séries `system_cpu.*`), passage sans changement (`ok=5 changed=0`), retour en arrière (`grep -c` à 0), dérive corrigée (`exporters: [otlp_grpc/jaeger]`), durée invalide refusée par `validate` (`failed=1`, `ok=4 changed=0`, service `active`, deux lignes `timeout: 2s`), correction en `ok=5 changed=0`.
+- **Partie 5** : création des trois Debian 13 `srv2-0` (`10.20.0.4`), `srv3-0` (`10.20.0.5`) et `srv4-0` (`10.20.0.6`), découverte en trois alias, déploiement simultané (`changed=2` sur `srv-0`, `changed=4` sur chaque Debian), séries `system_cpu_load_average_1m` (`srv-0 [lab4]`, `srv3-0 [backend]`, `srv4-0 [database]`).
+- **Cleanup** : `docker compose down`, purge d'`otelcol-contrib`, suppression du `.deb`, contrôle `absent`, destruction des trois machines éphémères.
+
+Simplifications et corrections appliquées à l'issue du rejeu :
+
+- Partie 2 : la sortie attendue du second lancement est corrigée de `changed=1` à `ok=4 changed=0` (le paquet `.deb` active et démarre déjà le service lors de l'installation), et les paragraphes qui répétaient le contenu du playbook et de l'encart sur `otelcol_deb_url` sont fusionnés.
+- Partie 3 : les deux listes à puces qui répétaient le tableau du template et le schéma du zoom (`resourcedetection` et `upsert`/`insert`) ainsi que l'encart de dépannage DNS sont retirés ; un `sleep 5` est ajouté avant les requêtes `curl` vers Jaeger (sans lui, interroger Jaeger avant le flush du `batch` fait échouer `jq` sur `null`), et la sortie attendue de `host.name` est alignée sur `host.name=srv-N`.
+- Partie 4 : la consigne en doublon de relancer une seconde fois le playbook après correction et l'encart de dépannage générique de fin de partie sont retirés.
+- Partie 5 : la commande `setup` filtre sur `Debian` (trois lignes `Debian`), et les répétitions de fin de partie (`<sub>60</sub>` et les deux encarts finaux qui redisaient `<sub>57</sub>`, `<sub>59</sub>` et le Cleanup) sont retirées.

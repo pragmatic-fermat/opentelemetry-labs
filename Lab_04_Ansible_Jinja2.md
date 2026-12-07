@@ -1455,7 +1455,7 @@ ansible otel -m ansible.builtin.shell -a 'command -v otelcol-contrib || echo abs
 
 La dernière commande affiche `absent` : le binaire, la configuration `/etc/otelcol-contrib` et le paquet dans `/tmp` ont disparu du serveur.
 
-<sub>63</sub> Si vous avez réalisé [l'extra 5](#5-installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector), désinstallez également `prometheus-node-exporter` sur `srv-N` :
+<sub>63</sub> Si vous avez réalisé [l'Extra-5](#extra-5--installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector), désinstallez également `prometheus-node-exporter` sur `srv-N` :
 
 ```bash
 ansible otel -b -m ansible.builtin.apt -a "name=prometheus-node-exporter state=absent purge=true"

@@ -153,6 +153,6 @@ ansible otel -b -m ansible.builtin.apt -a "name=prometheus-node-exporter state=a
 
 <sub>4</sub> **Liens de navigation**
 
-- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#5-installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector)
+- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#extra-5--installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector)
 - [Solution précédente (Extra 4)](sol-4-4.md)
 - [Retour au répertoire solutions](../solutions/)

@@ -56,7 +56,7 @@ ansible-playbook playbook.yml
 
 <sub>2</sub> **Liens de navigation**
 
-- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#4-revenir-à-une-version-antérieure-du-binaire)
+- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#extra-4--revenir-à-une-version-antérieure-du-binaire)
 - [Solution précédente (Extra 3)](sol-4-3.md)
 - [Solution suivante (Extra 5)](sol-4-5.md)
 - [Retour au répertoire solutions](../solutions/)

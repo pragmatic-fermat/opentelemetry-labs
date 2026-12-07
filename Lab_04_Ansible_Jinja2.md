@@ -576,7 +576,7 @@ flowchart LR
   class OT,OM back
 ```
 
-<sub>24</sub> Affichez maintenant le fichier rendu, sur `clt-N` : le playbook local de la partie précédente l'a écrit dans le `/tmp` de cette machine, il n'est pas sur `srv-N`.
+<sub>24</sub> Affichez maintenant le fichier rendu, sur `clt-N` : le playbook local créé plus haut dans cette partie l'a écrit dans le `/tmp` de cette machine, il n'est pas sur `srv-N`.
 
 ```bash
 cat /tmp/config-preview.yaml

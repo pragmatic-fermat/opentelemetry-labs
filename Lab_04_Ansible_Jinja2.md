@@ -20,11 +20,11 @@
 - [5. Étendre le parc : 4 serveurs, 4 configurations](#5-étendre-le-parc--4-serveurs-4-configurations)
 - [Cleanup](#cleanup)
 - [Extra](#extra)
-  - [1. Un **collector** pour la préproduction et la production](#1-un-collector-pour-la-préproduction-et-la-production)
-  - [2. Activer le scraper network du receiver hostmetrics](#2-activer-le-scraper-network-du-receiver-hostmetrics-extra)
-  - [3. Conserver les versions précédentes de la configuration](#3-conserver-les-versions-précédentes-de-la-configuration)
-  - [4. Revenir à une version antérieure du binaire](#4-revenir-à-une-version-antérieure-du-binaire)
-  - [5. Installer node_exporter sur un serveur et le scraper via le **collector**](#5-installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector)
+  - [Extra-1 : Un **collector** pour la préproduction et la production](#extra-1--un-collector-pour-la-préproduction-et-la-production)
+  - [Extra-2 : Activer le scraper network du receiver hostmetrics](#extra-2--activer-le-scraper-network-du-receiver-hostmetrics-extra)
+  - [Extra-3 : Conserver les versions précédentes de la configuration](#extra-3--conserver-les-versions-précédentes-de-la-configuration)
+  - [Extra-4 : Revenir à une version antérieure du binaire](#extra-4--revenir-à-une-version-antérieure-du-binaire)
+  - [Extra-5 : Installer node_exporter sur un serveur et le scraper via le **collector**](#extra-5--installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector)
 
 # Détail
 
@@ -1469,7 +1469,7 @@ Si des serveurs éphémères ont été déployés [à la partie 5](#5-étendre-l
 
 À vous de jouer, si le temps le permet. Chaque exercice est guidé pas à pas.
 
-### 1. Un **collector** pour la préproduction et la production
+### Extra-1 : Un **collector** pour la préproduction et la production
 
 <sub>65</sub> Le cas d'usage est celui d'une équipe qui exploite deux environnements, `preprod` et `prod`, avec un seul **collector** plutôt que deux machines à maintenir. Les contraintes ne sont pas les mêmes :
 
@@ -1755,7 +1755,7 @@ sed -i 's|src: config-tenants.yaml.j2|src: config.yaml.j2|' playbook.yml
 ansible-playbook playbook.yml | grep -A3 'PLAY RECAP'
 ```
 
-### 2. Activer le scraper network du receiver hostmetrics (extra)
+### Extra-2 : Activer le scraper network du receiver hostmetrics (extra)
 
 Le receiver `hostmetrics` active par défaut seulement `cpu`, `load` et `memory`. Pour collecter également les métriques réseau (`network` : paquets, octets, erreurs, etc.), décommentez la ligne suivante dans le template :
 
@@ -1765,11 +1765,11 @@ Le receiver `hostmetrics` active par défaut seulement `cpu`, `load` et `memory`
 
 <sub>75</sub> Redéployez ensuite le **collector** avec le playbook. Vous verrez alors de nouvelles métriques telles que `system_network_packets` ou `system_network_io` dans Prometheus.
 
-### 3. Conserver les versions précédentes de la configuration
+### Extra-3 : Conserver les versions précédentes de la configuration
 
 Ajoutez le paramètre `backup: true` à la tâche de configuration et observez les copies conservées sur le serveur à chaque modification.
 
-### 4. Revenir à une version antérieure du binaire
+### Extra-4 : Revenir à une version antérieure du binaire
 
 <sub>76</sub> Pour l'exercice, imaginez qu'une régression de la version 0.165.0 vous oblige à revenir à 0.164.0 le temps d'un diagnostic. Le playbook rend l'opération simple, à deux conditions : changer les sommes de contrôle avec la version, et prévenir APT qu'il s'agit d'une descente de version.
 
@@ -1852,7 +1852,7 @@ curl -s 'http://localhost:16686/api/v3/traces?query.service_name=ansible-demo&qu
 >
 > Trois choses à retenir de cet exercice. Sans `allow_downgrade`, APT refuse l'opération avec `Packages were downgraded and -y was used without --allow-downgrades`, et le paquet reste en 0.165.0. Une somme de contrôle oubliée fait échouer le téléchargement avant même l'installation. Et la remontée de version est le cas normal : sans `allow_downgrade`, APT installe la version supérieure sans broncher.
 
-### 5. Installer node_exporter sur un serveur et le scraper via le **collector**
+### Extra-5 : Installer node_exporter sur un serveur et le scraper via le **collector**
 
 <sub>79</sub> Dans ce lab, les métriques système ont été collectées avec le receiver `hostmetrics`. Une autre approche très fréquente en production consiste à installer `node_exporter` (l'exporter Prometheus officiel pour Linux) sur la machine cible, puis à le faire scraper localement par le **collector** OpenTelemetry avec le receiver `prometheus`.
 
@@ -1860,7 +1860,7 @@ Le schéma suivant ne montre que le flux des métriques, de `node_exporter` jusq
 
 ```mermaid
 ---
-title: Extra 5, scrape local de node_exporter puis export OTLP
+title: Extra-5, scrape local de node_exporter puis export OTLP
 ---
 flowchart LR
   subgraph SRV["Machine serveur srv-N"]

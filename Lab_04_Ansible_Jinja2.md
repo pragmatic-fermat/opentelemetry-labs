@@ -508,10 +508,6 @@ EOF
 ansible-playbook preview.yml -e @group_vars/all.yml
 ```
 
-```bash
-cat /tmp/config-preview.yaml
-```
-
 Le schéma suivant résume les deux pipelines que le template produit, avec les mêmes processors dans le même ordre :
 
 ```mermaid
@@ -580,7 +576,13 @@ flowchart LR
   class OT,OM back
 ```
 
-<sub>24</sub> On obtient la configuration telle que le serveur la recevra, sans aucune accolade Jinja2. En tête le commentaire de gestion Ansible, plus bas les attributs produits par la boucle :
+<sub>24</sub> Affichez maintenant le fichier rendu, sur `clt-N` : le playbook local créé plus haut dans cette partie l'a écrit dans le `/tmp` de cette machine, il n'est pas sur `srv-N`.
+
+```bash
+cat /tmp/config-preview.yaml
+```
+
+On obtient la configuration telle que le serveur la recevra, sans aucune accolade Jinja2. En tête le commentaire de gestion Ansible, plus bas les attributs produits par la boucle :
 
 ```yaml
 #
@@ -634,9 +636,9 @@ service:
       exporters: [otlp_grpc/jaeger]
 ```
 
-`<CLT_HOST>` vaut la valeur de la variable `CLT_HOST` de `clt-N` et `<votre numéro>` celle de `LAB_ID`. Lors de cette prévisualisation locale sur `localhost`, le fact `ansible_hostname` vaut `clt-N` ; au déploiement sur le serveur cible, il prendra automatiquement la valeur `srv-N`. Avec la valeur par défaut `otelcol_hostmetrics_enabled: false`, le rendu ne contient aucune mention de `hostmetrics`.
+<sub>25</sub> `<CLT_HOST>` vaut la valeur de la variable `CLT_HOST` de `clt-N` et `<votre numéro>` celle de `LAB_ID`. Lors de cette prévisualisation locale sur `localhost`, le fact `ansible_hostname` vaut `clt-N` ; au déploiement sur le serveur cible, il prendra automatiquement la valeur `srv-N`. Avec la valeur par défaut `otelcol_hostmetrics_enabled: false`, le rendu ne contient aucune mention de `hostmetrics`.
 
-<sub>25</sub> Vérifiez maintenant cette configuration avec la commande `validate` du **collector**, dans un conteneur lancé sur `clt-N` :
+Vérifiez maintenant cette configuration avec la commande `validate` du **collector**, dans un conteneur lancé sur `clt-N` :
 
 ```bash
 docker run --rm -v /tmp/config-preview.yaml:/config.yaml:ro \
@@ -645,22 +647,22 @@ docker run --rm -v /tmp/config-preview.yaml:/config.yaml:ro \
 echo "code retour : $?"
 ```
 
-La commande `validate` n'affiche rien, et le code retour vaut 0 :
+<sub>26</sub> La commande `validate` n'affiche rien, et le code retour vaut 0 :
 
 ```text
 code retour : 0
 ```
 
-<sub>26</sub> Pas de message veut dire configuration valide. Au premier lancement, Docker montre d'abord le téléchargement de l'image, puis revient au silence. Le conteneur ne sert qu'à valider : il ne tourne pas, et `--rm` le supprime à la sortie.
+Pas de message veut dire configuration valide. Au premier lancement, Docker montre d'abord le téléchargement de l'image, puis revient au silence. Le conteneur ne sert qu'à valider : il ne tourne pas, et `--rm` le supprime à la sortie.
 
-Complétez maintenant le playbook avec une dernière tâche, ajoutée à la fin du fichier. Elle utilise le module `ansible.builtin.template` avec les paramètres suivants :
+<sub>27</sub> Complétez maintenant le playbook avec une dernière tâche, ajoutée à la fin du fichier. Elle utilise le module `ansible.builtin.template` avec les paramètres suivants :
 
 - `src` : `config.yaml.j2` et `dest` : `/etc/otelcol-contrib/config.yaml` ;
 - `owner` : `root`, `group` : `otelcol-contrib` et `mode` : `"0640"` : le service tourne sous l'utilisateur `otelcol-contrib`, qui doit pouvoir lire le fichier, et personne d'autre ne doit pouvoir l'écrire ;
 - `validate` : `/usr/bin/otelcol-contrib validate --config=%s` : Ansible écrit d'abord le résultat dans un fichier temporaire, lance cette commande dessus (`%s` est remplacé par le chemin du fichier temporaire) et ne remplace le fichier réel que si elle réussit ;
 - `notify` : le nom du handler, pour que le service redémarre uniquement quand le fichier change.
 
-<sub>27</sub> Le schéma suivant ne montre que cette tâche `Déployer la configuration`, c'est-à-dire le chemin du fichier entre le template et le service, avec les trois issues possibles :
+Le schéma suivant ne montre que cette tâche `Déployer la configuration`, c'est-à-dire le chemin du fichier entre le template et le service, avec les trois issues possibles :
 
 ```mermaid
 ---
@@ -684,7 +686,7 @@ flowchart LR
   class KO ko
 ```
 
-Nommez la tâche `Déployer la configuration`. Elle doit être indentée comme les autres tâches de la liste.
+<sub>28</sub> Nommez la tâche `Déployer la configuration`. Elle doit être indentée comme les autres tâches de la liste.
 
 ```bash
 cat >> playbook.yml <<'EOF'
@@ -700,7 +702,7 @@ cat >> playbook.yml <<'EOF'
 EOF
 ```
 
-<sub>28</sub> Déployez, puis générez cinq traces directement sur `srv-N` (en lançant `telemetrygen` par SSH depuis `clt-N`) vers le **collector** local (`localhost:4317`) :
+Déployez, puis générez cinq traces directement sur `srv-N` (en lançant `telemetrygen` par SSH depuis `clt-N`) vers le **collector** local (`localhost:4317`) :
 
 ```bash
 ansible-playbook playbook.yml
@@ -714,7 +716,7 @@ ssh root@$SRV_HOST 'docker run --rm --network host ghcr.io/open-telemetry/opente
 >
 > L'option `--network host` permet au conteneur `telemetrygen` d'atteindre le port `localhost:4317` du **collector** systemd sur `srv-N`. Cela reproduit le schéma réel d'un serveur applicatif où l'application parle à son **collector** local, qui pousse ensuite les traces vers le serveur d'observabilité (`clt-N`).
 
-Dans le résumé du playbook, la tâche `Déployer la configuration` est en `changed` et le handler s'est exécuté :
+<sub>29</sub> Dans le résumé du playbook, la tâche `Déployer la configuration` est en `changed` et le handler s'est exécuté :
 
 ```text
 TASK [Déployer la configuration] ***********************************************
@@ -727,7 +729,7 @@ PLAY RECAP *********************************************************************
 srv-N.monlab.top           : ok=6    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-<sub>29</sub> Le fichier déployé porte l'en-tête de gestion Ansible, et Jaeger a reçu les traces :
+Le fichier déployé porte l'en-tête de gestion Ansible, et Jaeger a reçu les traces :
 
 ```bash
 ansible otel -a 'head -n 3 /etc/otelcol-contrib/config.yaml'
@@ -743,7 +745,7 @@ curl -s 'http://localhost:16686/api/v3/traces?query.service_name=ansible-demo&qu
   | jq -r '.result.resourceSpans[].resource.attributes[] | select(.key=="lab.id" or .key=="deployment.environment.name") | "\(.key)=\(.value | (.stringValue // .intValue))"' | sort -u
 ```
 
-La première commande affiche des lignes de commentaire dont `Ansible managed` :
+<sub>30</sub> La première commande affiche des lignes de commentaire dont `Ansible managed` :
 
 ```text
 #
@@ -751,22 +753,22 @@ La première commande affiche des lignes de commentaire dont `Ansible managed` :
 #
 ```
 
-<sub>30</sub> La deuxième affiche le nombre de traces uniques :
+La deuxième affiche le nombre de traces uniques :
 
 ```text
 5
 ```
 
-La troisième affiche les attributs ajoutés par la boucle du template :
+<sub>31</sub> La troisième affiche les attributs ajoutés par la boucle du template :
 
 ```text
 deployment.environment.name=lab4
 lab.id=<votre numéro>
 ```
 
-<sub>31</sub> La même requête, filtrée sur `host.name`, montre ce qu'aucune variable Ansible n'a fourni : le nom de la machine, détecté automatiquement par le processor `resourcedetection`.
+La même requête, filtrée sur `host.name`, montre ce qu'aucune variable Ansible n'a fourni : le nom de la machine, détecté automatiquement par le processor `resourcedetection`.
 
-Ces traces ont été générées par `telemetrygen` sur `srv-N` (lancé par SSH depuis `clt-N`), puis traitées par le **collector** local de `srv-N`. C'est pourquoi l'attribut `host.name` vaut le nom du serveur (`srv-N.monlab.top` ou `srv-N`), et non celui de `clt-N`.
+<sub>32</sub> Ces traces ont été générées par `telemetrygen` sur `srv-N` (lancé par SSH depuis `clt-N`), puis traitées par le **collector** local de `srv-N`. C'est pourquoi l'attribut `host.name` vaut le nom du serveur (`srv-N.monlab.top` ou `srv-N`), et non celui de `clt-N`.
 
 ```bash
 curl -s 'http://localhost:16686/api/v3/traces?query.service_name=ansible-demo&query.startTimeMin=2020-01-01T00:00:00Z&query.startTimeMax=2030-01-01T00:00:00Z' \
@@ -778,13 +780,13 @@ host.name=srv-N.monlab.top
 os.type=linux
 ```
 
-<sub>32</sub> L'attribut `host.name` provient du nom d'hôte lu sur la machine par le processor `resourcedetection`. Le format exact dépend de la configuration du système : nom court (`srv-N`) ou nom complet (`srv-N.<domaine>`).
+L'attribut `host.name` provient du nom d'hôte lu sur la machine par le processor `resourcedetection`. Le format exact dépend de la configuration du système : nom court (`srv-N`) ou nom complet (`srv-N.<domaine>`).
 
 > [!NOTE]
 >
 > Si le comptage vaut 0, attendez quelques secondes et relancez la requête. Le premier export après un redémarrage du service peut prendre quelques instants (la connexion vers Jaeger doit s'établir, et le processor `batch` attend son timeout de 2 s avant d'envoyer).
 
-Ouvrez l'interface de Jaeger (`http://$CLT_HOST:16686`) et sélectionnez le service `ansible-demo` : les cinq traces sont visibles.
+<sub>33</sub> Ouvrez l'interface de Jaeger (`http://$CLT_HOST:16686`) et sélectionnez le service `ansible-demo` : les cinq traces sont visibles.
 
 ![Traces du service ansible-demo dans Jaeger, avec les attributs déployés par Ansible](img/lab04-jaeger-traces.png)
 
@@ -802,7 +804,7 @@ bash ~/opentelemetry-labs/config/lab04/fast-forward-part4.sh
 cd ~/lab04
 ```
 
-<sub>33</sub> Un parc ne se déploie pas une seule fois : il change. Cette partie enchaîne cinq déploiements sur le même serveur, du premier ajout au retour en arrière, en passant par une dérive corrigée et un changement refusé. À chaque fois la mécanique est la même : une variable ou un template, un rendu, le contrôle `validate`, puis un redémarrage si le fichier change. Le schéma suivant associe à chacune de ces situations le résultat attendu dans le résumé du playbook ; les six lignes se lisent de haut en bas, dans l'ordre des déploiements, et la dernière ligne correspond à la correction de la saisie :
+Un parc ne se déploie pas une seule fois : il change. Cette partie enchaîne cinq déploiements sur le même serveur, du premier ajout au retour en arrière, en passant par une dérive corrigée et un changement refusé. À chaque fois la mécanique est la même : une variable ou un template, un rendu, le contrôle `validate`, puis un redémarrage si le fichier change. Le schéma suivant associe à chacune de ces situations le résultat attendu dans le résumé du playbook ; les six lignes se lisent de haut en bas, dans l'ordre des déploiements, et la dernière ligne correspond à la correction de la saisie :
 
 ```mermaid
 ---
@@ -827,11 +829,11 @@ flowchart LR
 
 ### Un ajout
 
-Vous allez activer la collecte des métriques du serveur sans modifier ni le playbook, ni le template : seule une variable change.
+<sub>34</sub> Vous allez activer la collecte des métriques du serveur sans modifier ni le playbook, ni le template : seule une variable change.
 
-<sub>34</sub> Une variable définie pour un hôte précis, dans `host_vars/<nom de l'hôte>.yml`, l'emporte sur celle de `group_vars/all.yml`.
+Une variable définie pour un hôte précis, dans `host_vars/<nom de l'hôte>.yml`, l'emporte sur celle de `group_vars/all.yml`.
 
-Le schéma suivant ne montre que le chemin d'une seule variable, `otelcol_hostmetrics_enabled`, depuis sa définition jusqu'au fichier déployé :
+<sub>35</sub> Le schéma suivant ne montre que le chemin d'une seule variable, `otelcol_hostmetrics_enabled`, depuis sa définition jusqu'au fichier déployé :
 
 ```mermaid
 ---
@@ -859,13 +861,13 @@ otelcol_hostmetrics_enabled: true
 EOF
 ```
 
-<sub>35</sub> Regardez d'abord ce que ce changement ferait, sans l'appliquer :
+Regardez d'abord ce que ce changement ferait, sans l'appliquer :
 
 ```bash
 ansible-playbook playbook.yml --check --diff
 ```
 
-Le diff montre les lignes que le template ajouterait à la configuration du serveur : le receiver `hostmetrics`, l'exporter `otlp_http/prometheus` et le pipeline `metrics` :
+<sub>36</sub> Le diff montre les lignes que le template ajouterait à la configuration du serveur : le receiver `hostmetrics`, l'exporter `otlp_http/prometheus` et le pipeline `metrics` :
 
 ```diff
 +  hostmetrics:
@@ -885,7 +887,7 @@ Le diff montre les lignes que le template ajouterait à la configuration du serv
 +      exporters: [otlp_http/prometheus]
 ```
 
-<sub>36</sub> Appliquez le changement. Le résumé montre deux tâches modifiées : le fichier déployé, puis le handler qui redémarre le service.
+Appliquez le changement. Le résumé montre deux tâches modifiées : le fichier déployé, puis le handler qui redémarre le service.
 
 ```bash
 ansible-playbook playbook.yml | grep -E 'RUNNING HANDLER|changed:' | head -4
@@ -897,7 +899,7 @@ RUNNING HANDLER [Redémarrer otelcol-contrib] ***
 changed: [srv-N.monlab.top]
 ```
 
-Contrôlez que l'instance en cours utilise bien cette configuration, puis attendez une minute le temps d'une collecte :
+<sub>37</sub> Contrôlez que l'instance en cours utilise bien cette configuration, puis attendez une minute le temps d'une collecte :
 
 ```bash
 ansible otel -a 'grep -c hostmetrics /etc/otelcol-contrib/config.yaml'
@@ -912,25 +914,25 @@ curl -s http://localhost:9090/api/v1/query --data-urlencode 'query=count({__name
   | jq -r '.data.result[0].value[1]'
 ```
 
-<sub>37</sub> La première commande affiche `2`, une ligne pour le receiver et une pour le pipeline. La seconde affiche un nombre supérieur à 0 : Prometheus a reçu les métriques de `srv-N`.
+La première commande affiche `2`, une ligne pour le receiver et une pour le pipeline. La seconde affiche un nombre supérieur à 0 : Prometheus a reçu les métriques de `srv-N`.
 
 ```text
 12
 ```
 
-Le nom exact des métriques dépend de la conversion appliquée par Prometheus, d'où l'expression régulière.
+<sub>38</sub> Le nom exact des métriques dépend de la conversion appliquée par Prometheus, d'où l'expression régulière.
 
 ![Métriques système de srv-N dans Prometheus, collectées via hostmetrics et OTLP](img/lab04-prometheus-metrics.png)
 
 ### Un passage sans changement
 
-<sub>38</sub> Relancez le playbook immédiatement, et lisez le résumé :
+Relancez le playbook immédiatement, et lisez le résumé :
 
 ```bash
 ansible-playbook playbook.yml | grep -A2 'PLAY RECAP'
 ```
 
-Rien n'a changé (`changed=0`) et le handler n'a pas redémarré le service : un redémarrage inutile aurait interrompu le **collector** sans raison.
+<sub>39</sub> Rien n'a changé (`changed=0`) et le handler n'a pas redémarré le service : un redémarrage inutile aurait interrompu le **collector** sans raison.
 
 ```text
 PLAY RECAP *********************************************************************
@@ -939,7 +941,7 @@ srv-N.monlab.top           : ok=5    changed=0    unreachable=0    failed=0    s
 
 ### Un retour en arrière
 
-<sub>39</sub> La collecte des métriques système a été ajoutée, elle peut être retirée de la même façon. Désactivez la variable :
+La collecte des métriques système a été ajoutée, elle peut être retirée de la même façon. Désactivez la variable :
 
 ```bash
 cat > host_vars/$SRV_HOST.yml <<'EOF'
@@ -951,7 +953,7 @@ EOF
 ansible-playbook playbook.yml --check --diff
 ```
 
-Le diff montre cette fois des lignes retirées, les mêmes qu'à l'ajout :
+<sub>40</sub> Le diff montre cette fois des lignes retirées, les mêmes qu'à l'ajout :
 
 ```diff
 -  hostmetrics:
@@ -971,7 +973,7 @@ Le diff montre cette fois des lignes retirées, les mêmes qu'à l'ajout :
 -      exporters: [otlp_http/prometheus]
 ```
 
-<sub>40</sub> Appliquez, puis vérifiez que la configuration en cours ne contient plus le receiver :
+Appliquez, puis vérifiez que la configuration en cours ne contient plus le receiver :
 
 ```bash
 ansible-playbook playbook.yml | grep -E 'RUNNING HANDLER|changed:' | head -4
@@ -981,11 +983,11 @@ ansible-playbook playbook.yml | grep -E 'RUNNING HANDLER|changed:' | head -4
 ansible otel -m ansible.builtin.shell -a 'grep -c hostmetrics /etc/otelcol-contrib/config.yaml || true'
 ```
 
-La seconde commande affiche `0`. Dans Prometheus, les séries existantes ne disparaissent pas instantanément : le serveur les marque comme périmées après cinq minutes sans nouvelle valeur, puis les oublie. La partie suivante dure assez longtemps pour le constater à la fin, avec la même requête.
+<sub>41</sub> La seconde commande affiche `0`. Dans Prometheus, les séries existantes ne disparaissent pas instantanément : le serveur les marque comme périmées après cinq minutes sans nouvelle valeur, puis les oublie. La partie suivante dure assez longtemps pour le constater à la fin, avec la même requête.
 
 ### Une dérive corrigée
 
-<sub>41</sub> Que se passe-t-il si quelqu'un modifie la configuration à la main sur le serveur ? Ajoutez une ligne au fichier déployé, comme le ferait un dépannage pressé :
+Que se passe-t-il si quelqu'un modifie la configuration à la main sur le serveur ? Ajoutez une ligne au fichier déployé, comme le ferait un dépannage pressé :
 
 ```bash
 ansible otel -b -m ansible.builtin.shell -a 'echo "# ajouté à la main" >> /etc/otelcol-contrib/config.yaml'
@@ -995,20 +997,20 @@ ansible otel -b -m ansible.builtin.shell -a 'echo "# ajouté à la main" >> /etc
 ansible otel -a 'tail -1 /etc/otelcol-contrib/config.yaml'
 ```
 
-Le serveur porte maintenant une configuration que le template ne décrit pas. Demandez à Ansible ce qu'il ferait :
+<sub>42</sub> Le serveur porte maintenant une configuration que le template ne décrit pas. Demandez à Ansible ce qu'il ferait :
 
 ```bash
 ansible-playbook playbook.yml --check --diff
 ```
 
-<sub>42</sub> Le diff contient la ligne à retirer :
+Le diff contient la ligne à retirer :
 
 ```diff
 @@ -47,4 +47,3 @@
 - # ajouté à la main
 ```
 
-Appliquez, puis contrôlez la fin du fichier :
+<sub>43</sub> Appliquez, puis contrôlez la fin du fichier :
 
 ```bash
 ansible-playbook playbook.yml >/dev/null
@@ -1018,17 +1020,17 @@ ansible-playbook playbook.yml >/dev/null
 ansible otel -a 'tail -1 /etc/otelcol-contrib/config.yaml'
 ```
 
-<sub>43</sub> La ligne a disparu, et le fichier se termine de nouveau par la dernière ligne du template. Le retour en arrière a désactivé les métriques système : seul le pipeline `traces` reste, et sa dernière ligne déclare l'exporter :
+La ligne a disparu, et le fichier se termine de nouveau par la dernière ligne du template. Le retour en arrière a désactivé les métriques système : seul le pipeline `traces` reste, et sa dernière ligne déclare l'exporter :
 
 ```text
       exporters: [otlp_grpc/jaeger]
 ```
 
-Ansible est la source de vérité : une modification manuelle est écrasée au passage suivant. C'est ce qui rend un parc prévisible, et c'est aussi pourquoi une urgence se règle en modifiant le template, pas le serveur.
+<sub>44</sub> Ansible est la source de vérité : une modification manuelle est écrasée au passage suivant. C'est ce qui rend un parc prévisible, et c'est aussi pourquoi une urgence se règle en modifiant le template, pas le serveur.
 
 ### Un changement refusé
 
-<sub>44</sub> Simulez enfin une erreur de saisie. La valeur de `otelcol_batch_timeout` est invalide (`"deux secondes"` au lieu d’une durée comme `2s`). Le paramètre `validate` du template doit empêcher le déploiement d’une configuration invalide :
+Simulez enfin une erreur de saisie. La valeur de `otelcol_batch_timeout` est invalide (`"deux secondes"` au lieu d’une durée comme `2s`). Le paramètre `validate` du template doit empêcher le déploiement d’une configuration invalide :
 
 ```bash
 cat > host_vars/$SRV_HOST.yml <<'EOF'
@@ -1041,14 +1043,14 @@ EOF
 ansible-playbook playbook.yml
 ```
 
-Le playbook échoue sur la tâche `Déployer la configuration`, avec un message du **collector** qui cite `timeout` et une durée invalide :
+<sub>45</sub> Le playbook échoue sur la tâche `Déployer la configuration`, avec un message du **collector** qui cite `timeout` et une durée invalide :
 
 ```text
 fatal: [srv-N.monlab.top]: FAILED! => {"changed": false, ..., "stderr": "Error: ... 'processors' error reading configuration for \"batch\": ... 'timeout' time: invalid duration \"deux ...", "stdout": "", ...}
 srv-N.monlab.top           : ok=4    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
 ```
 
-<sub>45</sub> Le serveur n'a pas été touché : le service tourne toujours avec la dernière configuration valide.
+Le serveur n'a pas été touché : le service tourne toujours avec la dernière configuration valide.
 
 ```bash
 ansible otel -a 'systemctl is-active otelcol-contrib'
@@ -1058,9 +1060,9 @@ ansible otel -a 'systemctl is-active otelcol-contrib'
 ansible otel -a 'grep -n timeout /etc/otelcol-contrib/config.yaml'
 ```
 
-Les commandes affichent `active` et deux lignes `timeout: 2s`, celles des processors `resourcedetection` et `batch`.
+<sub>46</sub> Les commandes affichent `active` et deux lignes `timeout: 2s`, celles des processors `resourcedetection` et `batch`.
 
-<sub>46</sub> Corrigez l'erreur en supprimant la ligne fautive, puis relancez :
+Corrigez l'erreur en supprimant la ligne fautive, puis relancez :
 
 ```bash
 sed -i '/otelcol_batch_timeout/d' host_vars/$SRV_HOST.yml
@@ -1070,13 +1072,13 @@ sed -i '/otelcol_batch_timeout/d' host_vars/$SRV_HOST.yml
 ansible-playbook playbook.yml | grep -A2 'PLAY RECAP'
 ```
 
-Le résumé indique `failed=0` et `changed=0` : la configuration générée est identique à celle qui tourne déjà, puisque la valeur invalide n'a jamais été déployée. Le service n'a pas besoin de redémarrer :
+<sub>47</sub> Le résumé indique `failed=0` et `changed=0` : la configuration générée est identique à celle qui tourne déjà, puisque la valeur invalide n'a jamais été déployée. Le service n'a pas besoin de redémarrer :
 
 ```text
 srv-N.monlab.top           : ok=5    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-<sub>47</sub> Relancez une seconde fois le playbook : il confirme `changed=0`, le fichier est déjà conforme au template.
+Relancez une seconde fois le playbook : il confirme `changed=0`, le fichier est déjà conforme au template.
 
 > [!NOTE]
 >
@@ -1084,9 +1086,9 @@ srv-N.monlab.top           : ok=5    changed=0    unreachable=0    failed=0    s
 
 ## 5. Étendre le parc : 4 serveurs, 4 configurations
 
-Votre animateur a provisionné trois serveurs éphémères Debian pour votre groupe, dans le même VPC que `clt-N`. Leurs adresses privées changent d'une session à l'autre, et DigitalOcean ne garantit pas l'ordre dans lequel il les attribue : vous allez donc les découvrir au lieu de les écrire en dur.
+<sub>48</sub> Votre animateur a provisionné trois serveurs éphémères Debian pour votre groupe, dans le même VPC que `clt-N`. Leurs adresses privées changent d'une session à l'autre, et DigitalOcean ne garantit pas l'ordre dans lequel il les attribue : vous allez donc les découvrir au lieu de les écrire en dur.
 
-<sub>48</sub> Le schéma suivant montre le déploiement simultané d'un seul playbook et d'un seul template vers les quatre serveurs aux profils différenciés :
+Le schéma suivant montre le déploiement simultané d'un seul playbook et d'un seul template vers les quatre serveurs aux profils différenciés :
 
 ```mermaid
 ---
@@ -1126,9 +1128,9 @@ flowchart LR
   class PROM back
 ```
 
-Dans ce schéma, les cases jaunes sont les serveurs qui envoient des métriques système, la case grise est le seul serveur dont le receiver `hostmetrics` reste désactivé, et les flèches en pointillés vers Prometheus ne concernent que le pipeline `metrics`.
+<sub>49</sub> Dans ce schéma, les cases jaunes sont les serveurs qui envoient des métriques système, la case grise est le seul serveur dont le receiver `hostmetrics` reste désactivé, et les flèches en pointillés vers Prometheus ne concernent que le pipeline `metrics`.
 
-<sub>49</sub> Le dossier contient `discover-ephemere.sh`, qui balaie le sous-réseau privé de `clt-N` sur le port SSH, interroge les machines qui répondent, et ne garde que celles dont le nom commence par `srv2-`, `srv3-` ou `srv4-`. Lancez-le, puis construisez l'inventaire à partir de son résultat :
+Le dossier contient `discover-ephemere.sh`, qui balaie le sous-réseau privé de `clt-N` sur le port SSH, interroge les machines qui répondent, et ne garde que celles dont le nom commence par `srv2-`, `srv3-` ou `srv4-`. Lancez-le, puis construisez l'inventaire à partir de son résultat :
 
 ```bash
 chmod +x discover-ephemere.sh
@@ -1159,7 +1161,7 @@ EOF
 cat inventory.ini
 ```
 
-La découverte prend une dizaine de secondes. Le fichier `ephemeres.ini` contient les trois alias reliés aux adresses trouvées, dans l'ordre croissant des adresses, par exemple :
+<sub>50</sub> La découverte prend une dizaine de secondes. Le fichier `ephemeres.ini` contient les trois alias reliés aux adresses trouvées, dans l'ordre croissant des adresses, par exemple :
 
 ```text
 [ephemere]
@@ -1168,7 +1170,7 @@ srv-backend ansible_host=10.20.N.8
 srv-database ansible_host=10.20.N.9
 ```
 
-<sub>50</sub> Les numéros finaux dépendent de la session : c'est justement ce que le script évite de deviner. Vérifiez maintenant que la connexion fonctionne et que le système est bien Debian :
+Les numéros finaux dépendent de la session : c'est justement ce que le script évite de deviner. Vérifiez maintenant que la connexion fonctionne et que le système est bien Debian :
 
 ```bash
 ansible all -m ansible.builtin.ping -o | head -6
@@ -1178,15 +1180,15 @@ ansible all -m ansible.builtin.ping -o | head -6
 ansible ephemere -m ansible.builtin.setup -a 'filter=ansible_distribution' -o | grep -o 'Debian\|ansible_hostname[^,]*' | head -4
 ```
 
-La sortie attendue pour le ping est `SUCCESS` sur les quatre machines, et pour `setup`, `ansible_distribution: Debian`.
+<sub>51</sub> La sortie attendue pour le ping est `SUCCESS` sur les quatre machines, et pour `setup`, `ansible_distribution: Debian`.
 
-<sub>51</sub> La structure de l'inventaire est nouvelle :
+La structure de l'inventaire est nouvelle :
 
 - `[otel]` contient le serveur principal `srv-N`, déjà déployé ;
 - `[ephemere]` contient les trois serveurs Debian, chacun sous un **alias** parlant (`srv-frontend`, `srv-backend`, `srv-database`), avec `ansible_host` qui indique l'adresse IP réelle ;
 - `[collector:children]` est un **groupe de groupes** : il regroupe `otel` et `ephemere`, pour que le playbook s'applique à tous.
 
-Le schéma suivant ne montre que la structure de l'inventaire et les alias, pas les flux réseau entre les machines :
+<sub>52</sub> Le schéma suivant ne montre que la structure de l'inventaire et les alias, pas les flux réseau entre les machines :
 
 ```mermaid
 ---
@@ -1206,7 +1208,7 @@ flowchart TB
   class S0,S1,S2,S3 host
 ```
 
-<sub>52</sub> La partie 4 s'est terminée avec les métriques système désactivées sur le serveur principal. Réactivez-les, puisque cette partie compare des profils de collecte :
+La partie 4 s'est terminée avec les métriques système désactivées sur le serveur principal. Réactivez-les, puisque cette partie compare des profils de collecte :
 
 ```bash
 cat > host_vars/$SRV_HOST.yml <<'EOF'
@@ -1214,7 +1216,7 @@ otelcol_hostmetrics_enabled: true
 EOF
 ```
 
-Créez maintenant les variables des trois serveurs éphémères, avec trois profils différents :
+<sub>53</sub> Créez maintenant les variables des trois serveurs éphémères, avec trois profils différents :
 
 ```bash
 cat > host_vars/srv-frontend.yml <<'EOF'
@@ -1240,13 +1242,13 @@ otelcol_environment: database
 EOF
 ```
 
-<sub>53</sub> Chaque serveur éphémère reçoit :
+Chaque serveur éphémère reçoit :
 
 - un `batch` différent : 1 seconde pour le frontend, 5 pour le backend, 10 pour la database ;
 - les métriques système activées ou non : le frontend est un serveur d'application, les deux autres sont des serveurs d'infrastructure dont on veut suivre la charge ;
 - un `deployment.environment.name` différent, qui deviendra un label dans Prometheus.
 
-Le playbook doit maintenant s'exécuter sur le groupe `collector` (les quatre serveurs) au lieu de `otel`. Modifiez la ligne `hosts:` :
+<sub>54</sub> Le playbook doit maintenant s'exécuter sur le groupe `collector` (les quatre serveurs) au lieu de `otel`. Modifiez la ligne `hosts:` :
 
 ```bash
 sed -i 's/^  hosts: otel/  hosts: collector/' playbook.yml
@@ -1256,13 +1258,13 @@ sed -i 's/^  hosts: otel/  hosts: collector/' playbook.yml
 grep 'hosts:' playbook.yml
 ```
 
-<sub>54</sub> Lancez le playbook :
+Lancez le playbook :
 
 ```bash
 ansible-playbook playbook.yml
 ```
 
-Le résumé montre quatre serveurs traités en même temps. `srv-0.monlab.top` passe à `changed=2`, parce que vous venez de réactiver ses métriques : sa configuration change et son service redémarre. Les trois serveurs Debian passent de `absent` à installé, configuré et démarré (`changed=4` chacun) :
+<sub>55</sub> Le résumé montre quatre serveurs traités en même temps. `srv-0.monlab.top` passe à `changed=2`, parce que vous venez de réactiver ses métriques : sa configuration change et son service redémarre. Les trois serveurs Debian passent de `absent` à installé, configuré et démarré (`changed=4` chacun) :
 
 ```text
 PLAY RECAP *********************************************************************
@@ -1272,7 +1274,7 @@ srv-database               : ok=6    changed=4    unreachable=0    failed=0    s
 srv-frontend               : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-<sub>55</sub> Un seul playbook, quatre configurations différentes. Comparez-les :
+Un seul playbook, quatre configurations différentes. Comparez-les :
 
 ```bash
 ansible collector -b -m ansible.builtin.shell \
@@ -1280,7 +1282,7 @@ ansible collector -b -m ansible.builtin.shell \
   -o | sort
 ```
 
-La sortie montre que chaque serveur a bien sa configuration. L'option `-o` tient chaque hôte sur une seule ligne, avec un préfixe `CHANGED | rc=0 | (stdout)`, et les retours à la ligne internes sont remplacés par `\n`. Le `| sort` fixe l'ordre des hôtes, qui n'est pas garanti par Ansible :
+<sub>56</sub> La sortie montre que chaque serveur a bien sa configuration. L'option `-o` tient chaque hôte sur une seule ligne, avec un préfixe `CHANGED | rc=0 | (stdout)`, et les retours à la ligne internes sont remplacés par `\n`. Le `| sort` fixe l'ordre des hôtes, qui n'est pas garanti par Ansible :
 
 ```text
 srv-0.monlab.top | CHANGED | rc=0 | (stdout)     timeout: 2s\n  hostmetrics:\n        value: "lab4"
@@ -1289,17 +1291,17 @@ srv-database | CHANGED | rc=0 | (stdout)     timeout: 10s\n  hostmetrics:\n     
 srv-frontend | CHANGED | rc=0 | (stdout)     timeout: 1s\n        value: "frontend"
 ```
 
-<sub>56</sub> Le frontend n'affiche pas `hostmetrics`, puisque ses métriques système sont désactivées.
+Le frontend n'affiche pas `hostmetrics`, puisque ses métriques système sont désactivées.
 
-Le **collector** ne fait pas scraper Prometheus : il lui pousse les métriques en OTLP. Dans ce mode, Prometheus ignore par défaut les attributs de ressource, et les collectors des quatre serveurs produiraient la même série `system_cpu_load_average_1m`, sans label, indiscernables.
+<sub>57</sub> Le **collector** ne fait pas scraper Prometheus : il lui pousse les métriques en OTLP. Dans ce mode, Prometheus ignore par défaut les attributs de ressource, et les collectors des quatre serveurs produiraient la même série `system_cpu_load_average_1m`, sans label, indiscernables.
 
-<sub>57</sub> Le fichier `prometheus/prometheus.yml` fourni n'est pas produit par Ansible : il est statique, monté en lecture seule dans le conteneur Prometheus par `compose.yaml`. Affichez-le :
+Le fichier `prometheus/prometheus.yml` fourni n'est pas produit par Ansible : il est statique, monté en lecture seule dans le conteneur Prometheus par `compose.yaml`. Affichez-le :
 
 ```bash
 cat prometheus/prometheus.yml
 ```
 
-Il contient un bloc `otlp` qui promeut quatre attributs de ressource en labels :
+<sub>58</sub> Il contient un bloc `otlp` qui promeut quatre attributs de ressource en labels :
 
 ```yaml
 otlp:
@@ -1310,7 +1312,7 @@ otlp:
     - host.name
 ```
 
-<sub>58</sub> Le tableau suivant précise le mapping réalisé, tel qu'il apparaît dans les séries stockées par Prometheus :
+Le tableau suivant précise le mapping réalisé, tel qu'il apparaît dans les séries stockées par Prometheus :
 
 | Attribut de ressource | Label Prometheus | Remarque |
 |---|---|---|
@@ -1319,9 +1321,9 @@ otlp:
 | `deployment.environment.name` | `deployment_environment_name` | Les points sont remplacés par des traits de soulignement, seul format accepté dans un nom de label |
 | `host.name` | `host_name` | Même normalisation des points |
 
-Deux points expliquent ce double emploi. D'une part, Prometheus associe historiquement les labels `job` et `instance` à chaque série, pour identifier la cible qui l'a produite ; quand une série arrive en OTLP, il les remplit avec `service.name` et `service.instance.id`. D'autre part, tout attribut listé dans `promote_resource_attributes` est promu sous son propre nom, avec les points convertis en traits de soulignement. C'est pourquoi la requête de vérification lit `.metric.host_name` et `.metric.deployment_environment_name`, et non `.metric.host.name`.
+<sub>59</sub> Deux points expliquent ce double emploi. D'une part, Prometheus associe historiquement les labels `job` et `instance` à chaque série, pour identifier la cible qui l'a produite ; quand une série arrive en OTLP, il les remplit avec `service.name` et `service.instance.id`. D'autre part, tout attribut listé dans `promote_resource_attributes` est promu sous son propre nom, avec les points convertis en traits de soulignement. C'est pourquoi la requête de vérification lit `.metric.host_name` et `.metric.deployment_environment_name`, et non `.metric.host.name`.
 
-<sub>59</sub> Le schéma suivant ne montre que le pipeline `metrics`, depuis les attributs posés par le **collector** de `srv-N` jusqu'aux labels de la série stockée par Prometheus sur `clt-N`. Les quatre correspondances du tableau y sont reprises une par une :
+Le schéma suivant ne montre que le pipeline `metrics`, depuis les attributs posés par le **collector** de `srv-N` jusqu'aux labels de la série stockée par Prometheus sur `clt-N`. Les quatre correspondances du tableau y sont reprises une par une :
 
 ```mermaid
 ---
@@ -1365,9 +1367,9 @@ flowchart LR
   class L1,L2,L3,L4,L5,L6 back
 ```
 
-Sans ce bloc, les quatre serveurs enverraient la même série `system_cpu_load_average_1m` sans aucun label, et il serait impossible de savoir de quelle machine elle provient.
+<sub>60</sub> Sans ce bloc, les quatre serveurs enverraient la même série `system_cpu_load_average_1m` sans aucun label, et il serait impossible de savoir de quelle machine elle provient.
 
-<sub>60</sub> Attendez une minute, puis interrogez Prometheus pour voir les métriques des serveurs d'infrastructure :
+Attendez une minute, puis interrogez Prometheus pour voir les métriques des serveurs d'infrastructure :
 
 ```bash
 sleep 60
@@ -1379,7 +1381,7 @@ curl -s -G "http://localhost:9090/api/v1/query" \
   | jq -r '.data.result[] | "\(.metric.host_name) [\(.metric.deployment_environment_name)] : \(.value[1])"'
 ```
 
-La sortie affiche une série par serveur qui envoie des métriques système, avec le rôle entre crochets. Le frontend n'y figure pas, puisque ses métriques système sont désactivées :
+<sub>61</sub> La sortie affiche une série par serveur qui envoie des métriques système, avec le rôle entre crochets. Le frontend n'y figure pas, puisque ses métriques système sont désactivées :
 
 ```text
 srv-0 [lab4] : 0.19
@@ -1387,7 +1389,7 @@ srv4-0 [backend] : 0.05
 srv3-0 [database] : 0.13
 ```
 
-<sub>61</sub> `srv-frontend` n'apparaît pas : la variable `otelcol_hostmetrics_enabled: false` a supprimé le receiver `hostmetrics` et le pipeline `metrics` de sa configuration.
+`srv-frontend` n'apparaît pas : la variable `otelcol_hostmetrics_enabled: false` a supprimé le receiver `hostmetrics` et le pipeline `metrics` de sa configuration.
 
 ![Métriques système des serveurs dans Prometheus, différenciées par instance et par job](img/lab04-prometheus-multi.png)
 
@@ -1401,7 +1403,7 @@ srv3-0 [database] : 0.13
 
 ## Cleanup
 
-Arrêtez les backends du poste de contrôle, puis désinstallez le **collector** du serveur et effacez le paquet téléchargé :
+<sub>62</sub> Arrêtez les backends du poste de contrôle, puis désinstallez le **collector** du serveur et effacez le paquet téléchargé :
 
 ```bash
 cd ~/lab04
@@ -1423,33 +1425,33 @@ ansible otel -b -m ansible.builtin.file -a "path=/tmp/otelcol-contrib_0.165.0.de
 ansible otel -m ansible.builtin.shell -a 'command -v otelcol-contrib || echo absent'
 ```
 
-<sub>62</sub> La dernière commande affiche `absent` : le binaire, la configuration `/etc/otelcol-contrib` et le paquet dans `/tmp` ont disparu du serveur.
+La dernière commande affiche `absent` : le binaire, la configuration `/etc/otelcol-contrib` et le paquet dans `/tmp` ont disparu du serveur.
 
-Si vous avez réalisé [l'extra 5](#5-installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector), désinstallez également `prometheus-node-exporter` sur `srv-N` :
+<sub>63</sub> Si vous avez réalisé [l'extra 5](#5-installer-node_exporter-sur-un-serveur-et-le-scraper-via-le-collector), désinstallez également `prometheus-node-exporter` sur `srv-N` :
 
 ```bash
 ansible otel -b -m ansible.builtin.apt -a "name=prometheus-node-exporter state=absent purge=true"
 ```
 
-<sub>63</sub> Si des serveurs éphémères ont été déployés [à la partie 5](#5-étendre-le-parc--4-serveurs-4-configurations), ils ne se nettoient pas depuis le terminal : votre animateur les détruit en fin de séance avec `animateur/scripts/lab04-vms-destroy.sh`. Aucun playbook n'est nécessaire pour cela, et les machines disparaissent avec leurs paquets et leurs configurations.
+Si des serveurs éphémères ont été déployés [à la partie 5](#5-étendre-le-parc--4-serveurs-4-configurations), ils ne se nettoient pas depuis le terminal : votre animateur les détruit en fin de séance avec `animateur/scripts/lab04-vms-destroy.sh`. Aucun playbook n'est nécessaire pour cela, et les machines disparaissent avec leurs paquets et leurs configurations.
 
-Le dossier `~/lab04` peut être conservé si vous voulez rejouer le lab. Les autres labs ne le réutilisent pas : chacun fournit ses propres fichiers.
+<sub>64</sub> Le dossier `~/lab04` peut être conservé si vous voulez rejouer le lab. Les autres labs ne le réutilisent pas : chacun fournit ses propres fichiers.
 
 ## Extra
 
-<sub>64</sub> À vous de jouer, si le temps le permet. Chaque exercice est guidé pas à pas.
+À vous de jouer, si le temps le permet. Chaque exercice est guidé pas à pas.
 
 ### 1. Un **collector** pour la préproduction et la production
 
-Le cas d'usage est celui d'une équipe qui exploite deux environnements, `preprod` et `prod`, avec un seul **collector** plutôt que deux machines à maintenir. Les contraintes ne sont pas les mêmes :
+<sub>65</sub> Le cas d'usage est celui d'une équipe qui exploite deux environnements, `preprod` et `prod`, avec un seul **collector** plutôt que deux machines à maintenir. Les contraintes ne sont pas les mêmes :
 
 - la production doit être vue vite : lots courts (1 seconde) et métriques système collectées, parce que la capacité de ces serveurs compte ;
 - la préproduction peut attendre : lots longs (10 secondes), pas de métriques système, pour ne pas payer le coût d'une collecte dont personne ne se sert ;
 - les deux flux (streams) doivent rester **séparés et identifiables** : ports différents, donc règles de pare-feu différentes, et un attribut `tenant` qui permet de retrouver l'origine de chaque donnée dans le backend.
 
-<sub>65</sub> C'est exactement ce qu'un template Jinja2 rend confortable : on décrit les deux environnements une fois, et le reste est généré. Sans boucle, il faudrait recopier six blocs de configuration à la main, avec le risque d'en oublier un.
+C'est exactement ce qu'un template Jinja2 rend confortable : on décrit les deux environnements une fois, et le reste est généré. Sans boucle, il faudrait recopier six blocs de configuration à la main, avec le risque d'en oublier un.
 
-Ajoutez la description des deux locataires à la fin de `host_vars/$SRV_HOST.yml` :
+<sub>66</sub> Ajoutez la description des deux locataires à la fin de `host_vars/$SRV_HOST.yml` :
 
 ```bash
 cd ~/lab04
@@ -1473,7 +1475,7 @@ otelcol_tenants:
 EOF
 ```
 
-<sub>66</sub> Écrivez un second template, à côté du premier :
+Écrivez un second template, à côté du premier :
 
 ```bash
 cat > templates/config-tenants.yaml.j2 <<'EOF'
@@ -1542,16 +1544,16 @@ service:
 EOF
 ```
 
-Quatre constructions se combinent ici :
+<sub>67</sub> Quatre constructions se combinent ici :
 
 - la boucle `{% for t in otelcol_tenants %}` produit un bloc par environnement ;
 - la condition `{% if t.hostmetrics %}` n'ajoute le receiver et le pipeline `metrics` que pour ceux qui en veulent ;
 - l'accès `{{ t.port_grpc }}` et `{{ t.batch_timeout }}` lit les champs de l'élément en cours d'itération ;
 - le suffixe `{{ t.name }}` garantit l'unicité des noms de composants, exigée par le **collector**.
 
-<sub>67</sub> L'attribut `service.instance.id` mérite une explication : c'est lui qui devient le label `instance` dans Prometheus. Sans lui, les séries de métriques arrivent sans label et deviennent impossibles à attribuer à un environnement.
+L'attribut `service.instance.id` mérite une explication : c'est lui qui devient le label `instance` dans Prometheus. Sans lui, les séries de métriques arrivent sans label et deviennent impossibles à attribuer à un environnement.
 
-Rendez le template sur `clt-N` et validez-le avant de déployer :
+<sub>68</sub> Rendez le template sur `clt-N` et validez-le avant de déployer :
 
 ```bash
 ansible localhost -m ansible.builtin.template \
@@ -1565,7 +1567,7 @@ docker run --rm -v /tmp/config-tenants.yaml:/config.yaml:ro \
 echo "code retour : $?"
 ```
 
-<sub>68</sub> Le rendu montre les pipelines de chaque environnement, et la différence entre les deux :
+Le rendu montre les pipelines de chaque environnement, et la différence entre les deux :
 
 ```yaml
 service:
@@ -1584,9 +1586,9 @@ service:
       exporters: [otlp_grpc/jaeger]
 ```
 
-`prod` a deux pipelines, `preprod` un seul : la condition a suffi à produire cette différence.
+<sub>69</sub> `prod` a deux pipelines, `preprod` un seul : la condition a suffi à produire cette différence.
 
-<sub>69</sub> Le schéma suivant situe les deux locataires dans le même processus du **collector** : deux jeux de receivers, deux jeux de pipelines, mais un seul `memory_limiter` et une seule paire d'exporters, partagés par tous les pipelines.
+Le schéma suivant situe les deux locataires dans le même processus du **collector** : deux jeux de receivers, deux jeux de pipelines, mais un seul `memory_limiter` et une seule paire d'exporters, partagés par tous les pipelines.
 
 ```mermaid
 ---
@@ -1634,9 +1636,9 @@ flowchart LR
   class E1,E2 expr
 ```
 
-Ce schéma couvre uniquement la configuration de l'extra 1 : le template principal du lab, avec ses ports 4317 et 4318 et ses processors `resourcedetection`, n'est pas représenté.
+<sub>70</sub> Ce schéma couvre uniquement la configuration de l'extra 1 : le template principal du lab, avec ses ports 4317 et 4318 et ses processors `resourcedetection`, n'est pas représenté.
 
-<sub>70</sub> Déployez cette configuration en pointant la tâche sur le nouveau template :
+Déployez cette configuration en pointant la tâche sur le nouveau template :
 
 ```bash
 sed -i 's|src: config.yaml.j2|src: config-tenants.yaml.j2|' playbook.yml
@@ -1650,7 +1652,7 @@ ansible-playbook playbook.yml | grep -A3 'PLAY RECAP'
 srv-N.monlab.top           : ok=6    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-Les quatre ports OTLP sont en écoute, deux par environnement :
+<sub>71</sub> Les quatre ports OTLP sont en écoute, deux par environnement :
 
 ```bash
 ansible otel -m ansible.builtin.shell -a "ss -ltn | grep -E ':(4317|4318|5317|5318) '"
@@ -1663,7 +1665,7 @@ LISTEN 0      4096               *:4318            *:*
 LISTEN 0      4096               *:4317            *:*
 ```
 
-<sub>71</sub> Envoyez maintenant trois traces sur chaque endpoint, sous le même nom de service : c'est la situation réelle d'une application déployée dans les deux environnements.
+Envoyez maintenant trois traces sur chaque endpoint, sous le même nom de service : c'est la situation réelle d'une application déployée dans les deux environnements.
 
 ```bash
 ssh root@$SRV_HOST 'docker run --rm --network host ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.165.0 traces --otlp-endpoint localhost:4317 --otlp-insecure --rate 10 --traces 3 --service checkout-web'
@@ -1677,7 +1679,7 @@ ssh root@$SRV_HOST 'docker run --rm --network host ghcr.io/open-telemetry/opente
 sleep 5
 ```
 
-Dans Jaeger, le même service apparaît deux fois, distingué par les attributs que le template a posés :
+<sub>72</sub> Dans Jaeger, le même service apparaît deux fois, distingué par les attributs que le template a posés :
 
 ```bash
 curl -s 'http://localhost:16686/api/v3/traces?query.service_name=checkout-web&query.startTimeMin=2020-01-01T00:00:00Z&query.startTimeMax=2030-01-01T00:00:00Z' \
@@ -1691,9 +1693,9 @@ tenant=preprod
 tenant=prod
 ```
 
-<sub>72</sub> C'est la valeur du modèle : un seul pipeline de collecte, et des données attribuables à leur environnement sans ambiguïté, ce qui permet de répondre à « quelle est la latence en production ? » sans mélanger la préproduction.
+C'est la valeur du modèle : un seul pipeline de collecte, et des données attribuables à leur environnement sans ambiguïté, ce qui permet de répondre à « quelle est la latence en production ? » sans mélanger la préproduction.
 
-Vérifiez enfin la différence de traitement sur les métriques. Après une trentaine de secondes, seul `prod` envoie des séries système :
+<sub>73</sub> Vérifiez enfin la différence de traitement sur les métriques. Après une trentaine de secondes, seul `prod` envoie des séries système :
 
 ```bash
 sleep 35
@@ -1709,13 +1711,13 @@ curl -s -G http://localhost:9090/api/v1/query \
 instance=otelcol-prod : 12 series
 ```
 
-<sub>73</sub> `preprod` n'apparaît pas : sa variable `hostmetrics: false` a supprimé le receiver et le pipeline `metrics` de sa configuration. Une seule variable change, et le template produit deux comportements.
+`preprod` n'apparaît pas : sa variable `hostmetrics: false` a supprimé le receiver et le pipeline `metrics` de sa configuration. Une seule variable change, et le template produit deux comportements.
 
 > [!NOTE]
 >
 > Ce modèle a une limite bien réelle, à connaître avant de le déployer en production. Les deux environnements partagent le même processus et donc le même `memory_limiter` : si la préproduction sature son endpoint, le limiteur peut rejeter aussi les données de production. C'est le problème du voisin bruyant, et c'est pourquoi certains parcs isolent la production sur un **collector** distinct. [Le lab 9](Lab_09_Gateway_Production.md) traite ces questions de **gateway** de production.
 
-Revenez à la configuration du lab avant de continuer :
+<sub>74</sub> Revenez à la configuration du lab avant de continuer :
 
 ```bash
 sed -i 's|src: config-tenants.yaml.j2|src: config.yaml.j2|' playbook.yml
@@ -1727,23 +1729,23 @@ ansible-playbook playbook.yml | grep -A3 'PLAY RECAP'
 
 ### 2. Activer le scraper network du receiver hostmetrics (extra)
 
-<sub>74</sub> Le receiver `hostmetrics` active par défaut seulement `cpu`, `load` et `memory`. Pour collecter également les métriques réseau (`network` : paquets, octets, erreurs, etc.), décommentez la ligne suivante dans le template :
+Le receiver `hostmetrics` active par défaut seulement `cpu`, `load` et `memory`. Pour collecter également les métriques réseau (`network` : paquets, octets, erreurs, etc.), décommentez la ligne suivante dans le template :
 
 ```yaml
       network: {}
 ```
 
-Redéployez ensuite le **collector** avec le playbook. Vous verrez alors de nouvelles métriques telles que `system_network_packets` ou `system_network_io` dans Prometheus.
+<sub>75</sub> Redéployez ensuite le **collector** avec le playbook. Vous verrez alors de nouvelles métriques telles que `system_network_packets` ou `system_network_io` dans Prometheus.
 
 ### 3. Conserver les versions précédentes de la configuration
 
-<sub>75</sub> Ajoutez le paramètre `backup: true` à la tâche de configuration et observez les copies conservées sur le serveur à chaque modification.
+Ajoutez le paramètre `backup: true` à la tâche de configuration et observez les copies conservées sur le serveur à chaque modification.
 
 ### 4. Revenir à une version antérieure du binaire
 
-Pour l'exercice, imaginez qu'une régression de la version 0.165.0 vous oblige à revenir à 0.164.0 le temps d'un diagnostic. Le playbook rend l'opération simple, à deux conditions : changer les sommes de contrôle avec la version, et prévenir APT qu'il s'agit d'une descente de version.
+<sub>76</sub> Pour l'exercice, imaginez qu'une régression de la version 0.165.0 vous oblige à revenir à 0.164.0 le temps d'un diagnostic. Le playbook rend l'opération simple, à deux conditions : changer les sommes de contrôle avec la version, et prévenir APT qu'il s'agit d'une descente de version.
 
-<sub>76</sub> Commencez par la version et les sommes. Celles de la 0.164.0 sont publiées avec la version :
+Commencez par la version et les sommes. Celles de la 0.164.0 sont publiées avec la version :
 
 ```bash
 sed -i 's/otelcol_version: "0.165.0"/otelcol_version: "0.164.0"/' group_vars/all.yml
@@ -1761,7 +1763,7 @@ sed -i 's|arm64: "sha256:4dcfb6b69dfa10132c593ed5782823eec79dc408a0d68291e1c4adc
 grep -A3 'otelcol_checksums' group_vars/all.yml
 ```
 
-Autorisez ensuite la descente de version dans la tâche d'installation :
+<sub>77</sub> Autorisez ensuite la descente de version dans la tâche d'installation :
 
 ```bash
 sed -i 's|        deb: "/tmp/otelcol-contrib_{{ otelcol_version }}.deb"|        deb: "/tmp/otelcol-contrib_{{ otelcol_version }}.deb"\n        allow_downgrade: true|' playbook.yml
@@ -1777,7 +1779,7 @@ grep -A3 'deb:' playbook.yml | head -4
         state: present
 ```
 
-<sub>77</sub> Déployez, puis contrôlez la version installée et l'état du service :
+Déployez, puis contrôlez la version installée et l'état du service :
 
 ```bash
 ansible-playbook playbook.yml
@@ -1795,7 +1797,7 @@ ansible otel -a 'systemctl is-active otelcol-contrib'
 ansible otel -a 'dpkg-query -W otelcol-contrib'
 ```
 
-On obtient la version antérieure, un service actif et un paquet marqué `0.164.0` :
+<sub>78</sub> On obtient la version antérieure, un service actif et un paquet marqué `0.164.0` :
 
 ```text
 otelcol-contrib version 0.164.0
@@ -1803,7 +1805,7 @@ active
 otelcol-contrib	0.164.0
 ```
 
-<sub>78</sub> Envoyez cinq traces pour vérifier que le **collector** déployé fonctionne toujours :
+Envoyez cinq traces pour vérifier que le **collector** déployé fonctionne toujours :
 
 ```bash
 ssh root@$SRV_HOST 'docker run --rm --network host ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.165.0 traces --otlp-endpoint localhost:4317 --otlp-insecure --rate 10 --traces 5 --service ansible-demo'
@@ -1824,9 +1826,9 @@ curl -s 'http://localhost:16686/api/v3/traces?query.service_name=ansible-demo&qu
 
 ### 5. Installer node_exporter sur un serveur et le scraper via le **collector**
 
-Dans ce lab, les métriques système ont été collectées avec le receiver `hostmetrics`. Une autre approche très fréquente en production consiste à installer `node_exporter` (l'exporter Prometheus officiel pour Linux) sur la machine cible, puis à le faire scraper localement par le **collector** OpenTelemetry avec le receiver `prometheus`.
+<sub>79</sub> Dans ce lab, les métriques système ont été collectées avec le receiver `hostmetrics`. Une autre approche très fréquente en production consiste à installer `node_exporter` (l'exporter Prometheus officiel pour Linux) sur la machine cible, puis à le faire scraper localement par le **collector** OpenTelemetry avec le receiver `prometheus`.
 
-<sub>79</sub> Le schéma suivant ne montre que le flux des métriques, de `node_exporter` jusqu'au Prometheus central sur `clt-N`. Les traces, le receiver `otlp` et le receiver `hostmetrics` du **collector** n'y figurent pas :
+Le schéma suivant ne montre que le flux des métriques, de `node_exporter` jusqu'au Prometheus central sur `clt-N`. Les traces, le receiver `otlp` et le receiver `hostmetrics` du **collector** n'y figurent pas :
 
 ```mermaid
 ---
@@ -1856,14 +1858,14 @@ flowchart LR
   class PROM backend
 ```
 
-Ce montage présente trois intérêts concrets :
+<sub>80</sub> Ce montage présente trois intérêts concrets :
 
 - **Conserver les tableaux de bord et alertes existants.** Le receiver `hostmetrics` produit des métriques aux conventions sémantiques OpenTelemetry (`system_cpu_*`, `system_memory_*`), alors que les tableaux de bord Grafana historiques et de nombreuses règles d'alerte PromQL reposent sur les noms de `node_exporter` (`node_cpu_seconds_total`, `node_memory_MemAvailable_bytes`, `node_load1`). Scraper `node_exporter` via le **collector** permet de basculer le transport vers OpenTelemetry sans réécrire immédiatement les requêtes existantes.
 - **Remplacer le pull entrant par un export OTLP sortant.** Avec un scrape Prometheus classique, le serveur Prometheus central doit ouvrir une connexion entrante vers le port `9100` de chaque machine du parc, ce qui complique les règles de pare-feu. Ici, `node_exporter` est interrogé en local sur `127.0.0.1:9100` par le **collector**, qui pousse ensuite les métriques en OTLP sortant en leur appliquant le même pipeline que les autres signaux (`resourcedetection`, `resource`, `batch`, chiffrement, filtrage).
 - **Appliquer un modèle unique à tout l'écosystème Prometheus.** La même configuration de receiver `prometheus` sert à collecter n'importe quel exporter existant (`postgres_exporter`, `nginx_exporter`, ou un endpoint `/metrics` applicatif) sans déployer d'agent Prometheus dédié.
 
-<sub>80</sub> En contrepartie, faire tourner simultanément `hostmetrics` et `node_exporter` duplique les métriques système et augmente la cardinalité stockée dans Prometheus (plus de 1 700 séries `node_*` par serveur). En production, on ne conserve généralement que l'un des deux receivers.
+En contrepartie, faire tourner simultanément `hostmetrics` et `node_exporter` duplique les métriques système et augmente la cardinalité stockée dans Prometheus (plus de 1 700 séries `node_*` par serveur). En production, on ne conserve généralement que l'un des deux receivers.
 
-**Consigne** : déployez `prometheus-node-exporter` sur un unique serveur (`srv-N`, groupe `otel`), ajoutez une variable booléenne `otelcol_node_exporter_enabled` (désactivée par défaut dans `group_vars/all.yml`, activée uniquement dans `host_vars/$SRV_HOST.yml`) pour activer un receiver `prometheus/node_exporter` dans `templates/config.yaml.j2` qui scrape `127.0.0.1:9100`, redéployez sur `srv-N`, puis vérifiez dans Prometheus sur `clt-N` que la métrique `node_load1` apparaît avec les attributs de ressource (`host_name`, `deployment_environment_name`, `instance`, `job`).
+<sub>81</sub> **Consigne** : déployez `prometheus-node-exporter` sur un unique serveur (`srv-N`, groupe `otel`), ajoutez une variable booléenne `otelcol_node_exporter_enabled` (désactivée par défaut dans `group_vars/all.yml`, activée uniquement dans `host_vars/$SRV_HOST.yml`) pour activer un receiver `prometheus/node_exporter` dans `templates/config.yaml.j2` qui scrape `127.0.0.1:9100`, redéployez sur `srv-N`, puis vérifiez dans Prometheus sur `clt-N` que la métrique `node_load1` apparaît avec les attributs de ressource (`host_name`, `deployment_environment_name`, `instance`, `job`).
 
-<sub>81</sub> La solution technique détaillée est disponible dans [solutions/sol-4-5.md](solutions/sol-4-5.md).
+La solution technique détaillée est disponible dans [solutions/sol-4-5.md](solutions/sol-4-5.md).

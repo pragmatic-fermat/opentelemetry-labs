@@ -60,7 +60,7 @@ Les interfaces web sont accessibles depuis votre navigateur, sur `clt-N` (`$CLT_
 title: Lab 4, répartition des composants entre clt-N et srv-N
 ---
 flowchart LR
-  subgraph CLT["Machine cliente clt-N, noeud de controle"]
+  subgraph CLT["Machine cliente clt-N, nœud de contrôle"]
     direction TB
     AN["Ansible<br/>inventaire, playbook, template"]
     DK["Docker<br/>backends du lab"]
@@ -72,15 +72,15 @@ flowchart LR
 
   subgraph SRV["Machine serveur srv-N, cible Ansible"]
     direction TB
-    SH["Acces SSH root"]
+    SH["Accès SSH root"]
     SY["systemd<br/>service otelcol-contrib"]
-    CO["collector<br/>config generee par Jinja2<br/>OTLP 4317 et 4318"]
+    CO["collector<br/>config générée par Jinja2<br/>OTLP 4317 et 4318"]
     SH --> SY --> CO
   end
 
-  AN ==>|"SSH, execution des taches du playbook"| SH
+  AN ==>|"SSH, exécution des tâches du playbook"| SH
   CO ==>|"traces OTLP gRPC 4317"| J
-  CO -.->|"metriques OTLP/HTTP 9090, si hostmetrics active"| P
+  CO -.->|"métriques OTLP/HTTP 9090, si hostmetrics activé"| P
 
   classDef ctrl fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
   classDef col fill:#fef3c7,stroke:#b45309,color:#78350f
@@ -191,7 +191,7 @@ Toutes les commandes de cette partie se lancent dans le terminal de `clt-N`, dan
 title: Partie 2, installer le collector sur srv-N avec Ansible
 ---
 flowchart LR
-  subgraph CLT["clt-N, noeud de controle"]
+  subgraph CLT["clt-N, nœud de contrôle"]
     PB["playbook.yml<br/>group_vars/all.yml"]
   end
 
@@ -200,9 +200,9 @@ flowchart LR
   subgraph SRV["srv-N, cible jointe en SSH"]
     direction TB
     SH["Connexion SSH root"]
-    T1["1. get_url<br/>telecharge le .deb dans /tmp<br/>et verifie sa somme SHA256"]
+    T1["1. get_url<br/>télécharge le .deb dans /tmp<br/>et vérifie sa somme SHA256"]
     T2["2. apt avec deb<br/>installe le paquet local"]
-    T3["3. systemd_service<br/>active et demarre le service"]
+    T3["3. systemd_service<br/>active et démarre le service"]
     SV[("service otelcol-contrib")]
     T1 --> T2 --> T3 --> SV
     SH --> T1
@@ -210,8 +210,8 @@ flowchart LR
     SH --> T3
   end
 
-  PB ==>|"un play, trois taches"| SH
-  GH -.->|"telechargement Internet par srv-N"| T1
+  PB ==>|"un play, trois tâches"| SH
+  GH -.->|"téléchargement Internet par srv-N"| T1
 
   classDef ctrl fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
   classDef task fill:#fef3c7,stroke:#b45309,color:#78350f
@@ -293,10 +293,10 @@ Le second lancement ne modifie plus rien que l'état du service, qui a été red
 
 ```mermaid
 ---
-title: Idempotence, decision d'un module a chaque execution
+title: Idempotence, décision d'un module à chaque exécution
 ---
 flowchart LR
-  W["Etat souhaite decrit dans le playbook"] --> C{"Identique a l'etat reel de la cible ?"}
+  W["État souhaité décrit dans le playbook"] --> C{"Identique à l'état réel de la cible ?"}
   C -->|"oui"| OK["ok, aucune modification<br/>changed=0"]
   C -->|"non"| CH["action sur la cible<br/>changed=1"]
   CH --> W
@@ -341,7 +341,7 @@ Le paquet démarre le service avec sa propre configuration par défaut, qui ouvr
 
 ```mermaid
 ---
-title: Partie 3, generation de la configuration et trajet des traces
+title: Partie 3, génération de la configuration et trajet des traces
 ---
 flowchart LR
   subgraph CLT["clt-N"]
@@ -349,7 +349,7 @@ flowchart LR
     TPL["templates/config.yaml.j2<br/>group_vars/all.yml, host_vars"]
     PRE["/tmp/config-preview.yaml<br/>rendu local, validate en conteneur"]
     JG[("Jaeger<br/>UI 16686, OTLP 4317")]
-    TPL -.->|"apercu avant deploiement"| PRE
+    TPL -.->|"aperçu avant déploiement"| PRE
   end
 
   subgraph SRV["srv-N"]
@@ -357,7 +357,7 @@ flowchart LR
     CFG["/etc/otelcol-contrib/config.yaml"]
     COL["collector<br/>OTLP 4317 et 4318"]
     TG["telemetrygen<br/>docker --network host,<br/>service ansible-demo"]
-    CFG -->|"redemarrage si le fichier change"| COL
+    CFG -->|"redémarrage si le fichier change"| COL
     TG -->|"OTLP gRPC local 4317"| COL
   end
 
@@ -392,7 +392,7 @@ Le template produit une configuration de **collector** qui contient :
 | `{% if otelcol_hostmetrics_enabled %}`<br>`hostmetrics:` | Si la variable `otelcol_hostmetrics_enabled` est vraie, un receiver `hostmetrics` avec `collection_interval: 30s` et les scrapers `cpu`, `load` et `memory` (écrits `cpu: {}`, etc.). |
 | `memory_limiter:`<br>`resourcedetection:`<br>`resource:`<br>`batch:` | Les processors `memory_limiter` (1 s, 256 MiB, marge de 64 MiB), `resourcedetection`, `resource` et `batch`. |
 | `resourcedetection:`<br>`detectors: [system]` | Le processor `resourcedetection` interroge la machine elle-même (détecteur `system` : nom d'hôte, système, identifiant machine) et complète la ressource avec ce qu'il trouve. |
-| `{% for key, value in otelcol_resource_attributes.items() %}`<br>`action: upsert` | Le processor `resource` reçoit, par une boucle sur le dictionnaire `otelcol_resource_attributes`, une entrée `upsert` par attribut (clé `key`, valeur écrite avec le filtre `to_json`, qui ajoute les guillemets nécessaires à une chaîne YAML), suivie de `service.name` et `service.instance.id` avec `action: insert`. |
+| `{% for key, value in otelcol_resource_attributes.items() %}`<br>`action: upsert` | Le dictionnaire `otelcol_resource_attributes` est défini dans `group_vars/all.yml`. Le processor `resource` reçoit, par une boucle sur ce dictionnaire, une entrée `upsert` par attribut (clé `key`, valeur écrite avec le filtre `to_json`, qui ajoute les guillemets nécessaires à une chaîne YAML), suivie de `service.name` et `service.instance.id` avec `action: insert`. |
 | `action: insert` | L'action `insert` est essentielle : elle ajoute la clé uniquement si elle est absente. Ainsi, elle ne remplace pas le `service.name` déjà posé par une application ou par `telemetrygen` (`ansible-demo`), mais elle renseigne `service.name` et `service.instance.id` sur les métriques `hostmetrics` qui n'en ont pas (afin d'alimenter les labels `job` et `instance` dans Prometheus). |
 | `batch:`<br>`timeout: {{ otelcol_batch_timeout }}` | Le processor `batch` regroupe les données avant envoi ; sa valeur `timeout` (2 s par défaut) est fournie par la variable `otelcol_batch_timeout`. |
 | `otlp_grpc/jaeger:`<br>`endpoint: {{ otelcol_backend_host }}:4317` | L'exporter `otlp_grpc/jaeger`, vers `otelcol_backend_host` sur le port 4317 sans TLS. |
@@ -550,23 +550,23 @@ Le schéma suivant zoome sur ce seul processor, commun aux deux pipelines : il p
 title: Zoom sur le processor resource, upsert et insert
 ---
 flowchart LR
-  subgraph IN["Deux emetteurs du meme serveur"]
+  subgraph IN["Deux émetteurs du même serveur"]
     direction TB
     TR["traces de telemetrygen<br/>service.name=ansible-demo"]
-    ME["metriques hostmetrics<br/>aucun service.name"]
+    ME["métriques hostmetrics<br/>aucun service.name"]
   end
 
   subgraph RES["processor resource, dans les deux pipelines"]
     direction TB
     U["action upsert<br/>deployment.environment.name, lab.id<br/>impose la valeur"]
-    I["action insert<br/>service.name, service.instance.id<br/>n'ajoute que si la cle est absente"]
+    I["action insert<br/>service.name, service.instance.id<br/>n'ajoute que si la clé est absente"]
     U --> I
   end
 
-  subgraph OUT["Attributs apres le processor"]
+  subgraph OUT["Attributs après le processor"]
     direction TB
     OT["traces : service.name=ansible-demo conservé<br/>deployment.environment.name=lab4 imposé"]
-    OM["metriques : service.name=lab4 ajouté par insert<br/>service.instance.id=srv-N ajouté par insert"]
+    OM["métriques : service.name=lab4 ajouté par insert<br/>service.instance.id=srv-N ajouté par insert"]
   end
 
   TR --> U
@@ -668,15 +668,15 @@ Le schéma suivant ne montre que cette tâche `Déployer la configuration`, c'es
 
 ```mermaid
 ---
-title: Tache Deployer la configuration, du template au service
+title: Tâche Déployer la configuration, du template au service
 ---
 flowchart LR
   J2["templates/config.yaml.j2<br/>lu par Ansible sur clt-N"] -->|"1. rendu"| TMP["fichier temporaire sur srv-N"]
   TMP -->|"2. validate --config=%s"| VAL["/usr/bin/otelcol-contrib validate"]
-  VAL -->|"3. code 0, fichier different"| CFG["/etc/otelcol-contrib/config.yaml remplace"]
+  VAL -->|"3. code 0, fichier différent"| CFG["/etc/otelcol-contrib/config.yaml remplacé"]
   VAL -->|"3. code 0, fichier identique"| SAME["changed=0<br/>aucun handler"]
-  VAL -.->|"code different de 0"| KO["tache en echec<br/>fichier reel inchange"]
-  CFG -->|"4. notify"| HD["handler Redemarrer otelcol-contrib"]
+  VAL -.->|"code différent de 0"| KO["tâche en échec<br/>fichier réel inchangé"]
+  CFG -->|"4. notify"| HD["handler Redémarrer otelcol-contrib"]
   HD -->|"5. en fin de play"| SVC["service otelcol-contrib<br/>relit la configuration"]
 
   classDef step fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
@@ -806,19 +806,19 @@ bash ~/opentelemetry-labs/config/lab04/fast-forward-part4.sh
 cd ~/lab04
 ```
 
-Un parc ne se déploie pas une seule fois : il change. Cette partie enchaîne cinq déploiements sur le même serveur, du premier ajout au retour en arrière, en passant par une dérive corrigée et un changement refusé. À chaque fois la mécanique est la même : une variable ou un template, un rendu, le contrôle `validate`, puis un redémarrage si le fichier change. Le schéma suivant associe à chacune de ces situations le résultat attendu dans le résumé du playbook ; les six lignes se lisent de haut en bas, dans l'ordre des déploiements, et la dernière ligne correspond à la correction de la saisie :
+Un parc change après le premier déploiement. Cette partie enchaîne cinq déploiements sur le même serveur : un premier ajout, un passage sans changement, un retour en arrière, une dérive corrigée et un changement refusé. À chaque fois, vous modifiez une variable ou le template, puis vous relancez le playbook. Le fichier rendu est contrôlé par `validate`, et le service ne redémarre que si le fichier a changé. Le schéma suivant montre le résultat attendu dans le résumé du playbook pour chaque cas. Les six lignes se lisent de haut en bas, dans l'ordre des déploiements. La dernière correspond à la correction de la saisie :
 
 ```mermaid
 ---
-title: Partie 4, les cinq deploiements et leur resultat
+title: Partie 4, les cinq déploiements et leur résultat
 ---
 flowchart LR
-  S1["1. Un ajout<br/>variable host_vars modifiee"] --> R1["changed=2<br/>handler redemarre"]
-  S2["2. Sans changement"] --> R2["changed=0<br/>aucun redemarrage"]
-  S3["3. Retour en arriere"] --> R3["changed=2<br/>handler redemarre"]
-  S4["4. Derive corrigee<br/>ligne ajoutee a la main"] --> R4["diff, puis Ansible reecrit<br/>source de verite"]
-  S5["5. Changement refuse<br/>duree invalide"] --> R5["validate echoue<br/>configuration active conservee"]
-  S6["Correction de la saisie"] --> R6["changed=0<br/>aucun redemarrage"]
+  S1["1. Un ajout<br/>variable host_vars modifiée"] --> R1["changed=2<br/>handler redémarre"]
+  S2["2. Sans changement"] --> R2["changed=0<br/>aucun redémarrage"]
+  S3["3. Retour en arrière"] --> R3["changed=2<br/>handler redémarre"]
+  S4["4. Dérive corrigée<br/>ligne ajoutée à la main"] --> R4["diff, puis Ansible réécrit<br/>source de vérité"]
+  S5["5. Changement refusé<br/>durée invalide"] --> R5["validate échoue<br/>configuration active conservée"]
+  S6["Correction de la saisie"] --> R6["changed=0<br/>aucun redémarrage"]
 
   classDef step fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
   classDef ok fill:#dcfce7,stroke:#15803d,color:#14532d
@@ -839,10 +839,10 @@ Une variable définie pour un hôte précis, dans `host_vars/<nom de l'hôte>.ym
 
 ```mermaid
 ---
-title: Precedence des variables, de group_vars au fichier deploye
+title: Précédence des variables, de group_vars au fichier déployé
 ---
 flowchart LR
-  GV["group_vars/all.yml<br/>valeur par defaut du parc<br/>otelcol_hostmetrics_enabled: false"] -->|"surchargee par"| HV["host_vars/$SRV_HOST.yml<br/>valeur propre a l'hote<br/>otelcol_hostmetrics_enabled: true"]
+  GV["group_vars/all.yml<br/>valeur par défaut du parc<br/>otelcol_hostmetrics_enabled: false"] -->|"surchargée par"| HV["host_vars/$SRV_HOST.yml<br/>valeur propre à l'hôte<br/>otelcol_hostmetrics_enabled: true"]
   HV -->|"lue par"| TPL["templates/config.yaml.j2<br/>{% if otelcol_hostmetrics_enabled %}"]
   TPL -->|"rendu"| CFG["/etc/otelcol-contrib/config.yaml<br/>receiver hostmetrics, exporter et pipeline metrics"]
 
@@ -1198,7 +1198,7 @@ title: Structure de l'inventaire de la partie 5
 ---
 flowchart TB
   PB["playbook.yml<br/>hosts: collector"] --> CG["[collector:children]<br/>groupe de groupes"]
-  CG --> G1["[otel]"] --> S0["srv-N<br/>serveur principal, deja deploye"]
+  CG --> G1["[otel]"] --> S0["srv-N<br/>serveur principal, déjà déployé"]
   CG --> G2["[ephemere]"] --> S1["srv-frontend<br/>ansible_host=10.20.N.7"]
   G2 --> S2["srv-backend<br/>ansible_host=10.20.N.8"]
   G2 --> S3["srv-database<br/>ansible_host=10.20.N.9"]
@@ -1340,7 +1340,7 @@ flowchart LR
     A4["host.name"]
   end
 
-  subgraph P["Prometheus sur clt-N, labels de la serie"]
+  subgraph P["Prometheus sur clt-N, labels de la série"]
     direction TB
     L1["deployment_environment_name"]
     L2["service_name"]
@@ -1611,9 +1611,9 @@ flowchart LR
       R2["receiver otlp/preprod"] --> T2["pipeline traces/preprod<br/>resource/preprod, batch/preprod 10s"]
     end
 
-    subgraph SHARED["Composants definis une seule fois"]
+    subgraph SHARED["Composants définis une seule fois"]
       direction LR
-      ML["memory_limiter<br/>reference par les trois pipelines"]
+      ML["memory_limiter<br/>référencé par les trois pipelines"]
       E1["exporter otlp_grpc/jaeger"]
       E2["exporter otlp_http/prometheus"]
     end
@@ -1842,7 +1842,7 @@ flowchart LR
     NE["node_exporter<br/>127.0.0.1:9100/metrics"]
     COL["collector (otelcol-contrib)<br/>receiver prometheus -> processors -> exporter otlp_http"]
     COL -->|"1. pull HTTP local, toutes les 15 s"| NE
-    NE -->|"2. metriques node_* au format Prometheus"| COL
+    NE -->|"2. métriques node_* au format Prometheus"| COL
   end
 
   subgraph CLT["Serveur central clt-N"]

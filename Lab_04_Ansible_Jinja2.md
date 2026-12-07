@@ -662,12 +662,7 @@ code retour : 0
 
 Pas de message veut dire configuration valide. Au premier lancement, Docker montre d'abord le téléchargement de l'image, puis revient au silence. Le conteneur ne sert qu'à valider : il ne tourne pas, et `--rm` le supprime à la sortie.
 
-<sub>27</sub> Complétez maintenant le playbook avec une dernière tâche, ajoutée à la fin du fichier. Elle utilise le module `ansible.builtin.template` avec les paramètres suivants :
-
-- `src` : `config.yaml.j2` et `dest` : `/etc/otelcol-contrib/config.yaml` ;
-- `owner` : `root`, `group` : `otelcol-contrib` et `mode` : `"0640"` : le service tourne sous l'utilisateur `otelcol-contrib`, qui doit pouvoir lire le fichier, et personne d'autre ne doit pouvoir l'écrire ;
-- `validate` : `/usr/bin/otelcol-contrib validate --config=%s` : Ansible écrit d'abord le résultat dans un fichier temporaire, lance cette commande dessus (`%s` est remplacé par le chemin du fichier temporaire) et ne remplace le fichier réel que si elle réussit ;
-- `notify` : le nom du handler, pour que le service redémarre uniquement quand le fichier change.
+<sub>27</sub> Complétez maintenant le playbook avec une dernière tâche, ajoutée à la fin du fichier.
 
 Le schéma suivant ne montre que cette tâche `Déployer la configuration`, c'est-à-dire le chemin du fichier entre le template et le service, avec les trois issues possibles :
 
@@ -709,19 +704,19 @@ cat >> playbook.yml <<'EOF'
 EOF
 ```
 
-Déployez, puis générez cinq traces directement sur `srv-N` (en lançant `telemetrygen` par SSH depuis `clt-N`) vers le **collector** local (`localhost:4317`) :
+Déployez depuis `clt-N`, puis ouvrez l'onglet de `srv-N` et générez-y cinq traces vers le **collector** local (`localhost:4317`) :
 
 ```bash
 ansible-playbook playbook.yml
 ```
 
 ```bash
-ssh root@$SRV_HOST 'docker run --rm --network host ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.165.0 traces --otlp-endpoint localhost:4317 --otlp-insecure --rate 10 --traces 5 --service ansible-demo'
+docker run --rm --network host ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.165.0 traces --otlp-endpoint localhost:4317 --otlp-insecure --rate 10 --traces 5 --service ansible-demo
 ```
 
 > [!NOTE]
 >
-> L'option `--network host` permet au conteneur `telemetrygen` d'atteindre le port `localhost:4317` du **collector** systemd sur `srv-N`. Cela reproduit le schéma réel d'un serveur applicatif où l'application parle à son **collector** local, qui pousse ensuite les traces vers le serveur d'observabilité (`clt-N`).
+> L'option `--network host` permet au conteneur `telemetrygen` d'atteindre le port `localhost:4317` du **collector** systemd sur `srv-N`. Depuis `clt-N`, la même commande enverrait les traces directement à Jaeger, qui écoute aussi sur 4317 sur cette machine, sans passer par le **collector**. Cela reproduit le schéma réel d'un serveur applicatif où l'application parle à son **collector** local, qui pousse ensuite les traces vers le serveur d'observabilité (`clt-N`).
 
 <sub>29</sub> Dans le résumé du playbook, la tâche `Déployer la configuration` est en `changed` et le handler s'est exécuté :
 
@@ -736,7 +731,7 @@ PLAY RECAP *********************************************************************
 srv-N.monlab.top           : ok=6    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
 ```
 
-Le fichier déployé porte l'en-tête de gestion Ansible, et Jaeger a reçu les traces :
+Le fichier déployé porte l'en-tête de gestion Ansible, et Jaeger a reçu les traces. Revenez dans l'onglet de `clt-N` pour les trois commandes suivantes. La commande `ansible` lit le fichier sur `srv-N` depuis le poste de contrôle ; les deux requêtes `curl` joignent Jaeger, qui écoute sur `localhost:16686` sur `clt-N` :
 
 ```bash
 ansible otel -a 'head -n 3 /etc/otelcol-contrib/config.yaml'
@@ -775,7 +770,7 @@ lab.id=<votre numéro>
 
 La même requête, filtrée sur `host.name`, montre ce qu'aucune variable Ansible n'a fourni : le nom de la machine, détecté automatiquement par le processor `resourcedetection`.
 
-<sub>32</sub> Ces traces ont été générées par `telemetrygen` sur `srv-N` (lancé par SSH depuis `clt-N`), puis traitées par le **collector** local de `srv-N`. C'est pourquoi l'attribut `host.name` vaut le nom du serveur (`srv-N.monlab.top` ou `srv-N`), et non celui de `clt-N`.
+<sub>32</sub> Ces traces ont été générées par `telemetrygen` sur `srv-N`, puis traitées par le **collector** local de `srv-N`. C'est pourquoi l'attribut `host.name` vaut le nom du serveur (`srv-N.monlab.top` ou `srv-N`).
 
 ```bash
 curl -s 'http://localhost:16686/api/v3/traces?query.service_name=ansible-demo&query.startTimeMin=2020-01-01T00:00:00Z&query.startTimeMax=2030-01-01T00:00:00Z' \

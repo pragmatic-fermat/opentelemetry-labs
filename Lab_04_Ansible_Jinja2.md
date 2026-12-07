@@ -1321,7 +1321,7 @@ srv-frontend | CHANGED | rc=0 | (stdout)     timeout: 1s\n        value: "fronte
 
 Le frontend n'affiche pas `hostmetrics`, puisque ses métriques système sont désactivées.
 
-<sub>57</sub> Le **collector** ne fait pas scraper Prometheus : il lui pousse les métriques en OTLP. Dans ce mode, Prometheus ignore par défaut les attributs de ressource, et les collectors des quatre serveurs produiraient la même série `system_cpu_load_average_1m`, sans label, indiscernables.
+<sub>57</sub> Le **collector** ne fait pas scraper Prometheus : il lui pousse les métriques en OTLP. Dans ce mode, Prometheus ne promeut par défaut aucun attribut de ressource en label : `promote_resource_attributes` est une liste vide, et seuls `job` et `instance` sont ajoutés, depuis `service.name` et `service.instance.id`. Sans le bloc ci-dessous, les séries `system_cpu_load_average_1m` des quatre serveurs ne porteraient donc ni `deployment_environment_name` ni `host_name`, les deux labels lus par la requête de vérification.
 
 Le fichier `prometheus/prometheus.yml` fourni n'est pas produit par Ansible : il est statique, monté en lecture seule dans le conteneur Prometheus par `compose.yaml`. Affichez-le :
 
@@ -1329,7 +1329,7 @@ Le fichier `prometheus/prometheus.yml` fourni n'est pas produit par Ansible : il
 cat prometheus/prometheus.yml
 ```
 
-<sub>58</sub> Il contient un bloc `otlp` qui promeut quatre attributs de ressource en labels :
+<sub>58</sub> Il contient un bloc `otlp` qui promeut quatre attributs de ressource en labels. La liste ne précise pas les noms obtenus : `promote_resource_attributes` est une liste d'attributs à promouvoir, pas une correspondance avec des noms au choix. Prometheus dérive chaque nom en remplaçant les points par des traits de soulignement :
 
 ```yaml
 otlp:
@@ -1395,7 +1395,7 @@ flowchart LR
   class L1,L2,L3,L4,L5,L6 back
 ```
 
-<sub>60</sub> Sans ce bloc, les quatre serveurs enverraient la même série `system_cpu_load_average_1m` sans aucun label, et il serait impossible de savoir de quelle machine elle provient.
+<sub>60</sub> Sans ce bloc, les séries `system_cpu_load_average_1m` des quatre serveurs ne porteraient que `job` et `instance` : la requête de vérification ne pourrait afficher ni le nom du serveur (`host_name`) ni son rôle (`deployment_environment_name`).
 
 Attendez une minute, puis interrogez Prometheus pour voir les métriques des serveurs d'infrastructure :
 

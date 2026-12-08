@@ -53,6 +53,17 @@ Points d'attention relevés sans modification du lab :
 - `kubectl get endpoints` affiche l'avertissement de dépréciation de l'API `v1 Endpoints` sur Kubernetes 1.37.2 (`use discovery.k8s.io/v1 EndpointSlice`). La commande reste fonctionnelle et la colonne `ENDPOINTS` est toujours présente ; à basculer vers `endpointslice` lors d'une prochaine révision, avec un sélecteur sur `kubernetes.io/service-name`.
 - Les labs 10 et 11 ont exactement le même défaut de frontmatter Mermaid (trois titres dans le lab 10, deux dans le lab 11). Ils n'ont pas été modifiés ici, la consigne limite la branche aux fichiers du lab 3 ; le point est signalé dans la pull request.
 
+## Rejeu du 8 décembre 2026
+
+Rejeu intégral sur `clt-0` et `srv-0` (parties 1 à 5, Extra-1 et Extra-2, puis Cleanup). Toutes les commandes et sorties attendues sont conformes (`crd=10`, 4 pods Traefik, 5 traces `k8s-gateway`, attributs `k8s.*` sur `k8s-agent`, 4 lignes de `stats` à 10 dans VictoriaLogs, deux namespaces dans les traces, `deployment.environment.name=lab3`, ressource `OpenTelemetryCollector` `otelcol-cr` et ses trois Services, puis suppression du cluster et de la stack Compose sur `srv-0`).
+
+Simplifications et corrections appliquées à la suite de ce rejeu :
+
+- **Remplacement de `kubectl get endpoints` par `kubectl get endpointslice`** (partie 5) : sur Kubernetes 1.37, `kubectl get endpoints` affiche un avertissement de dépréciation (`v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice`). Le sélecteur `-l kubernetes.io/service-name=operator-opentelemetry-operator-webhook` affiche la même colonne `ENDPOINTS` sans avertissement.
+- **Temporisations `sleep 5` et retrait du bloc de dépannage `jq: error`** (parties 2, 3, 4 et 5) : l'ajout de `sleep 5` avant les requêtes `jaeger` et `vlogs` laisse au processor `batch` le temps d'exporter le premier lot et rend caduc le bloc de dépannage de 24 lignes en partie 2 ainsi que la fausse « mauvaise commande » `vlogs` en partie 4.
+- **Conformité des encarts et titres `Extra-N`** : remplacement de `> [!IMPORTANT]` (contenant un bloc de code) par `> [!TIP]` sans bloc de code, du paragraphe en gras `**Rappel**` par `> [!NOTE]`, et renommage des sous-parties `Extra` en `Extra-1` et `Extra-2` avec leurs liens dans `# Contenu`.
+- **Retrait des répétitions** : suppression des trois rappels redondants de la distinction `Gateway` Kubernetes / **gateway** OpenTelemetry (déjà posée dans `Environnement`), des digressions hors sujet sur `apiVersion: kind.x-k8s.io/v1alpha4`, sur l'historique d'Ingress NGINX et sur le préfixe KinD, ainsi que des répétitions de fin de parties 4 et 5.
+
 ## Points d'attention
 
 - Gateway API : le mot « gateway » désigne deux choses dans le lab. Le lab distingue explicitement la `Gateway` de Kubernetes (trafic web) de la gateway OpenTelemetry (télémétrie). Cette distinction est une remarque de revue, à ne pas perdre.

@@ -454,6 +454,10 @@ curl -s -H "Host: app-a.$INGRESS_HOST" http://localhost:8080/api/orders
 curl -s -H "Host: app-b.$INGRESS_HOST" http://localhost:8080/api/orders
 ```
 
+> [!NOTE]
+>
+> Traefik met quelques secondes à voir la `HTTPRoute` : si la première requête répond `no available server`, attendez quelques secondes et relancez-la.
+
 <sub>21</sub> Les deux commandes affichent la même réponse JSON, une fois par application :
 
 ```text

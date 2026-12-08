@@ -72,3 +72,13 @@ Vérifications complémentaires faites pendant le rejeu, sans modification de l'
 - `fuser` est bien installé (`psmisc`) : la commande `fuser -k 4000/tcp` de la partie 6 fonctionne.
 - Le service `jaeger` apparaît aussi dans `/api/v3/services`, comme au lab 3 : Jaeger 2.x s'auto-instrumente. Les énoncés parlent de services qui « apparaissent » ou que la liste « contient », sans affirmer qu'ils sont seuls.
 - Le diagramme Mermaid unique du lab a un frontmatter valide et rend correctement (`js-yaml` et `mermaid-cli` 11.4.2).
+
+## Rejeu du 8 décembre 2026 (clt-0)
+
+Quatrième rejeu complet sur `clt-0` (parties 1 à 6 et Cleanup). Toutes les commandes et sorties attendues sont conformes : conversation et message d'index 1 en partie 1, service `messenger` en partie 2, ressource enrichie en partie 3, trace commune `f9f3088b52ce2250` entre `messenger` et `notifier` en partie 4, trace complète `1ff787b44d291731` incluant `messenger-lb`, `messenger` et `notifier` en partie 5, et les deux événements `request.body` (`0612345678` puis `[numero masque]`) en partie 6, puis Cleanup complet.
+
+Simplifications et corrections appliquées à la suite de ce rejeu :
+
+- **Commande `curl` en partie 2 et temporisations `sleep 6` / `sleep 8`** (parties 2, 4, 5 et 6) : la partie 2 fournit désormais directement la commande `curl` d'envoi de message ; les parties 4 et 5 incluent un `sleep 6` avant l'interrogation de l'API v3 de Jaeger (délai de 5 s du `BatchSpanProcessor`), et la partie 6 un `sleep 8` (cumul du `BatchSpanProcessor` de 5 s et du processor `batch` de 2 s du **collector**).
+- **Schéma Mermaid de la partie 1** : retrait des balises HTML `<i>` et ajout de la palette de couleurs (`classDef`) cohérente avec les autres labs.
+- **Retrait des répétitions et encarts redondants** : suppression des deux encarts en partie 1 qui répétaient la version minimale de Node.js (déjà dans `Environnement`) et l'ordre de résolution de `.tool-versions` (déjà expliqué juste avant `asdf local`), des deux encarts de dépannage inter-labs sur le port 8080/4317, de l'encart de fin de partie 1 qui répétait le rôle de Nginx, de l'encart de la partie 2 qui anticipait l'explication `amqplib` de la partie 4, des deux encarts de la partie 3 (`GET /health` vestigial et `LAB_ID`), de l'encart doublon sur `otel_trace_context propagate` en fin de partie 5, et fusion de la remise à `4318` dans le bloc du Cleanup.

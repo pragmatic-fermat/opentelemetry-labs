@@ -1297,6 +1297,7 @@ Ces attributs viennent de deux sources complémentaires : l'**agent** les ajoute
 <sub>66</sub> Supprimez les releases Helm et les espaces de noms du lab :
 
 ```bash
+kubectl -n observability delete opentelemetrycollector otelcol-cr --ignore-not-found
 helm uninstall fluent-bit otel-agent otel-gateway -n observability
 helm uninstall operator -n opentelemetry-operator-system
 kubectl delete namespace application-a application-b observability opentelemetry-operator-system

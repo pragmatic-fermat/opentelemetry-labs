@@ -722,7 +722,7 @@ Dans Jaeger, sur le span `middleware - <anonymous>` de la nouvelle trace, l'év�
 <sub>29</sub> Vous pouvez aussi vérifier les deux événements (avant et après masquage) directement depuis le terminal via l'API v3 de Jaeger :
 
 ```bash
-sleep 6
+sleep 8
 MIN=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
 MAX=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)
 curl -s "http://localhost:16686/api/v3/traces?query.service_name=messenger&query.startTimeMin=$MIN&query.startTimeMax=$MAX" \

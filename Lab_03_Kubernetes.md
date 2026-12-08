@@ -361,9 +361,10 @@ gateway.gateway.networking.k8s.io/traefik-gateway   traefik             True    
 
 <sub>14</sub> Une `HTTPRoute` route les requêtes selon le nom d'hôte demandé : la route de l'application A ne répond que si la requête porte l'en-tête `Host: app-a.<INGRESS_HOST>`, celle de l'application B seulement pour `app-b.<INGRESS_HOST>`. Une même adresse IP sert ainsi plusieurs services, séparés par le nom.
 
-Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. La fonction d'aide le calcule à partir de l'adresse publique de la machine :
+Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. Placez-vous dans `~/lab03`, le dossier de travail créé au début de cette partie : `helpers.sh` s'y trouve, et `source helpers.sh` emploie un chemin relatif. La fonction d'aide calcule `INGRESS_HOST` à partir de l'adresse publique de la machine :
 
 ```bash
+cd ~/lab03
 source helpers.sh
 echo $INGRESS_HOST $SRV_HOST
 ```

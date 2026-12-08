@@ -62,6 +62,7 @@ Simplifications et corrections appliquées à la suite de ce rejeu :
 - **Temporisations `sleep 5` et retrait du bloc de dépannage `jq: error`** (parties 2, 3, 4 et 5) : l'ajout de `sleep 5` avant les requêtes `jaeger` et `vlogs` laisse au processor `batch` le temps d'exporter le premier lot et rend caduc le bloc de dépannage de 24 lignes en partie 2 ainsi que la fausse « mauvaise commande » `vlogs` en partie 4.
 - **Conformité des encarts et titres `Extra-N`** : remplacement de `> [!IMPORTANT]` (contenant un bloc de code) par `> [!TIP]` sans bloc de code, du paragraphe en gras `**Rappel**` par `> [!NOTE]`, et renommage des sous-parties `Extra` en `Extra-1` et `Extra-2` avec leurs liens dans `# Contenu`.
 - **Retrait des répétitions** : suppression des trois rappels redondants de la distinction `Gateway` Kubernetes / **gateway** OpenTelemetry (déjà posée dans `Environnement`), des digressions hors sujet sur `apiVersion: kind.x-k8s.io/v1alpha4`, sur l'historique d'Ingress NGINX et sur le préfixe KinD, ainsi que des répétitions de fin de parties 4 et 5.
+- **Répertoire de travail** : la section « Comprendre `INGRESS_HOST` » précise désormais de se placer dans `~/lab03` avant `source helpers.sh`, et le bloc de commandes commence par `cd ~/lab03`. Le fichier emploie un chemin relatif, alors qu'un nouvel onglet de terminal s'ouvre dans `/root`. Les deux autres rappels du lab conservent le chemin absolu `source ~/lab03/helpers.sh`.
 
 ## Points d'attention
 

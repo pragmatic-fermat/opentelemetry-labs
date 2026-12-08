@@ -1128,7 +1128,7 @@ kubectl get endpointslice -n opentelemetry-operator-system \
   -l kubernetes.io/service-name=operator-opentelemetry-operator-webhook
 ```
 
-Tant que la colonne `ENDPOINTS` vaut `<unset>`, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
+Tant que la colonne `ENDPOINTS` ne contient aucune adresse IP, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
 
 <sub>57</sub> La ressource `Instrumentation` décrit comment instrumenter : où envoyer les données, quels propagators utiliser, quel échantillonnage (sampling) appliquer et quelle image d'instrumentation injecter.
 
@@ -1359,6 +1359,7 @@ La ligne du nouveau pod commence maintenant par `deployment.environment.name=lab
 for i in $(seq 10); do
   curl -s -o /dev/null -H "Host: app-a.$INGRESS_HOST" http://localhost:8080/api/orders
 done
+sleep 5
 jaeger "/api/v3/traces?query.service_name=frontend&query.startTimeMin=$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)&query.startTimeMax=$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)" \
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key=="deployment.environment.name") | .value.stringValue] | unique | .[]'
 ```

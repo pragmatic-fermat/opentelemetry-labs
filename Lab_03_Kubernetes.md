@@ -1126,14 +1126,15 @@ targetallocators.opentelemetry.io          Namespaced   v1alpha1(storage)       
 
 > [!NOTE]
 >
-> L'attente `--wait` rend la main dès que le pod de l'**operator** est prêt, mais le webhook qui valide les ressources personnalisées peut mettre quelques secondes de plus à répondre. Si `kubectl apply` d'une `Instrumentation` échoue sur `failed calling webhook ... connection refused`, attendez que le Service du webhook ait une adresse, puis relancez la commande :
+> L'attente `--wait` rend la main dès que le pod de l'**operator** est prêt, mais le webhook qui valide les ressources personnalisées peut mettre quelques secondes de plus à répondre. Si `kubectl apply` d'une `Instrumentation` échoue sur `failed calling webhook ... connection refused`, vérifiez que le Service du webhook a une adresse prête, puis relancez la commande :
 
 ```bash
 kubectl get endpointslice -n opentelemetry-operator-system \
-  -l kubernetes.io/service-name=operator-opentelemetry-operator-webhook
+  -l kubernetes.io/service-name=operator-opentelemetry-operator-webhook \
+  -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\t"}{.addresses[*]}{"\n"}{end}'
 ```
 
-Tant que la colonne `ENDPOINTS` ne contient aucune adresse IP, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
+La sortie commence par `true` lorsque le endpoint est prêt, par exemple `true  10.244.3.8`. Tant qu'elle n'affiche pas `true`, le webhook n'est pas joignable : comptez quelques secondes, dix au plus.
 
 <sub>57</sub> La ressource `Instrumentation` décrit comment instrumenter : où envoyer les données, quels propagators utiliser, quel échantillonnage (sampling) appliquer et quelle image d'instrumentation injecter.
 

@@ -67,11 +67,11 @@ L'application se compose de deux services Node.js qui communiquent par RabbitMQ,
 title: lab 5, composants et trajet d'un message
 ---
 flowchart LR
-  C([curl]) -->|TCP/8080| NG["Nginx ingress<br/>span racine (module otel)"]
-  NG -->|TCP/4000| MS["messenger<br/>spans HTTP, Express, pg, publish"]
+  C([curl]) -->|TCP/8080| NG["Nginx ingress<br/>span racine<br/>(module otel)"]
+  NG -->|TCP/4000| MS["messenger<br/>spans HTTP, Express,<br/>pg, publish"]
   MS -->|TCP/5432| DB1[(messenger-db<br/>PostgreSQL)]
-  MS -->|TCP/5672| MQ[("RabbitMQ<br/>transport du contexte")]
-  MQ -->|TCP/5000| NO["notifier<br/>spans chat_queue, pg"]
+  MS -->|TCP/5672| MQ[("RabbitMQ<br/>transport du<br/>contexte")]
+  MQ -->|TCP/5000| NO["notifier<br/>spans chat_queue,<br/>pg"]
   NO -->|TCP/5433| DB2[(notifier-db<br/>PostgreSQL)]
   MS -.->|OTLP| JA[(Jaeger<br/>TCP/4318)]
   NO -.->|OTLP| JA

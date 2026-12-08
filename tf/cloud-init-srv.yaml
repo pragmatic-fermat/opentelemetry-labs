@@ -11,6 +11,7 @@ packages:
   - curl
   - git
   - jq
+  - net-tools
   - python3
 users:
   # Le terminal web ouvre des sessions directement en root (machines

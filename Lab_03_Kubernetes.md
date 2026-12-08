@@ -361,9 +361,10 @@ gateway.gateway.networking.k8s.io/traefik-gateway   traefik             True    
 
 <sub>14</sub> Une `HTTPRoute` route les requêtes selon le nom d'hôte demandé : la route de l'application A ne répond que si la requête porte l'en-tête `Host: app-a.<INGRESS_HOST>`, celle de l'application B seulement pour `app-b.<INGRESS_HOST>`. Une même adresse IP sert ainsi plusieurs services, séparés par le nom.
 
-Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. La fonction d'aide le calcule à partir de l'adresse publique de la machine :
+Comme le cluster tourne sur `clt-N`, `INGRESS_HOST` doit être un nom qui pointe vers cette machine depuis votre navigateur. Le plus simple est le service `sslip.io`, qui transforme une adresse IP en nom : `178-62-255-117.sslip.io` pointe vers `178.62.255.117`. Placez-vous dans `~/lab03`, le dossier de travail créé au début de cette partie : `helpers.sh` s'y trouve, et `source helpers.sh` emploie un chemin relatif. La fonction d'aide calcule `INGRESS_HOST` à partir de l'adresse publique de la machine :
 
 ```bash
+cd ~/lab03
 source helpers.sh
 echo $INGRESS_HOST $SRV_HOST
 ```
@@ -452,6 +453,10 @@ Depuis `clt-N`, vous pouvez utiliser les commandes suivantes :
 curl -s -H "Host: app-a.$INGRESS_HOST" http://localhost:8080/api/orders
 curl -s -H "Host: app-b.$INGRESS_HOST" http://localhost:8080/api/orders
 ```
+
+> [!NOTE]
+>
+> Traefik met quelques secondes à voir la `HTTPRoute` : si la première requête répond `no available server`, attendez quelques secondes et relancez-la.
 
 <sub>21</sub> Les deux commandes affichent la même réponse JSON, une fois par application :
 
@@ -1121,14 +1126,15 @@ targetallocators.opentelemetry.io          Namespaced   v1alpha1(storage)       
 
 > [!NOTE]
 >
-> L'attente `--wait` rend la main dès que le pod de l'**operator** est prêt, mais le webhook qui valide les ressources personnalisées peut mettre quelques secondes de plus à répondre. Si `kubectl apply` d'une `Instrumentation` échoue sur `failed calling webhook ... connection refused`, attendez que le Service du webhook ait une adresse, puis relancez la commande :
+> L'attente `--wait` rend la main dès que le pod de l'**operator** est prêt, mais le webhook qui valide les ressources personnalisées peut mettre quelques secondes de plus à répondre. Si `kubectl apply` d'une `Instrumentation` échoue sur `failed calling webhook ... connection refused`, vérifiez que le Service du webhook a une adresse prête, puis relancez la commande :
 
 ```bash
 kubectl get endpointslice -n opentelemetry-operator-system \
-  -l kubernetes.io/service-name=operator-opentelemetry-operator-webhook
+  -l kubernetes.io/service-name=operator-opentelemetry-operator-webhook \
+  -o jsonpath='{range .items[*].endpoints[*]}{.conditions.ready}{"\t"}{.addresses[*]}{"\n"}{end}'
 ```
 
-Tant que la colonne `ENDPOINTS` ne contient aucune adresse IP, le webhook n'est pas joignable. Comptez quelques secondes, dix au plus.
+La sortie commence par `true` lorsque le endpoint est prêt, par exemple `true  10.244.3.8`. Tant qu'elle n'affiche pas `true`, le webhook n'est pas joignable : comptez quelques secondes, dix au plus.
 
 <sub>57</sub> La ressource `Instrumentation` décrit comment instrumenter : où envoyer les données, quels propagators utiliser, quel échantillonnage (sampling) appliquer et quelle image d'instrumentation injecter.
 

@@ -50,7 +50,7 @@ Cinq corrections ont été apportées à la suite de ce rejeu :
 
 Points d'attention relevés sans modification du lab :
 
-- `kubectl get endpoints` affiche l'avertissement de dépréciation de l'API `v1 Endpoints` sur Kubernetes 1.37.2 (`use discovery.k8s.io/v1 EndpointSlice`). La commande reste fonctionnelle et la colonne `ENDPOINTS` est toujours présente ; à basculer vers `endpointslice` lors d'une prochaine révision, avec un sélecteur sur `kubernetes.io/service-name`.
+- `kubectl get endpoints` affichait l'avertissement de dépréciation de l'API `v1 Endpoints` sur Kubernetes 1.37 (`use discovery.k8s.io/v1 EndpointSlice`). Elle a été basculée vers `kubectl get endpointslice` avec le sélecteur `-l kubernetes.io/service-name=operator-opentelemetry-operator-webhook` lors du rejeu du 8 décembre.
 - Les labs 10 et 11 ont exactement le même défaut de frontmatter Mermaid (trois titres dans le lab 10, deux dans le lab 11). Ils n'ont pas été modifiés ici, la consigne limite la branche aux fichiers du lab 3 ; le point est signalé dans la pull request.
 
 ## Rejeu du 8 décembre 2026

@@ -258,7 +258,7 @@ bash ~/opentelemetry-labs/config/cluster/cluster-create.sh
 
 > [!WARNING]
 >
-> Le script supprime tout cluster KinD existant avant de créer `cluster`, afin de libérer le port 8080.
+> Le script supprime tout cluster KinD existant (releases Helm, espaces de noms et données comprises) avant de créer `cluster`, afin de libérer le port 8080.
 
 <sub>9</sub> On obtient quatre nœuds `Ready` :
 
@@ -645,9 +645,9 @@ jaeger "/api/v3/traces?query.service_name=k8s-gateway&query.startTimeMin=$(date 
 
 > [!TIP]
 >
-> Rechargez `source helpers.sh` dans chaque nouveau terminal : c'est lui qui définit les fonctions `jaeger`, `vlogs`, `appA` et `appB`.
+> Rechargez `source ~/lab03/helpers.sh` dans chaque nouveau terminal : c'est lui qui définit les fonctions `jaeger`, `vlogs`, `appA` et `appB`.
 
-La première commande affiche un pod `otel-gateway-...` à l'état `Running`, et la seconde affiche `5`. Les traces générées dans le cluster sont donc arrivées dans un backend extérieur, sans aucune publication de port sur le cluster : c'est la **gateway** qui sort.
+La commande `kubectl` affiche un pod `otel-gateway-...` à l'état `Running`, et la requête `jaeger` affiche `5`. Les traces générées dans le cluster sont donc arrivées dans un backend extérieur, sans aucune publication de port sur le cluster : c'est la **gateway** qui sort.
 
 > [!NOTE]
 >
@@ -1236,7 +1236,7 @@ jaeger "/api/v3/traces?query.service_name=frontend&query.startTimeMin=$(date -u 
   | jq -r '[.result.resourceSpans[].resource.attributes[] | select(.key=="k8s.namespace.name") | .value.stringValue] | unique | .[]' | sort
 ```
 
-<sub>63</sub> La première commande contient `frontend` et `backend`, la seconde affiche les deux namespaces :
+<sub>63</sub> La requête sur `/api/v3/services` contient `frontend` et `backend`, et la requête sur `/api/v3/traces` affiche les deux namespaces :
 
 ```text
 application-a

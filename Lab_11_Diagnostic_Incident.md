@@ -19,7 +19,6 @@
 - [4. Troisième incident : cas libre](#4-troisième-incident--cas-libre) : le participant choisit un scénario et le résout seul.
 - [5. Synthèse : la méthode](#5-synthèse--la-méthode) : mettre en commun les démarches.
 - [Cleanup](#cleanup)
-- [Extra](#extra)
 
 # Détail
 

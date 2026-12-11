@@ -167,15 +167,17 @@ INGRESS_HOST="$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
 FQDN="otel-demo.${INGRESS_HOST}"
 GRAFANA_CLOUD_OTLP_ENDPOINT="https://otlp-gateway-prod-eu-west-2.grafana.net/otlp"   # <- valeur lue dans Grafana Cloud
  GRAFANA_CLOUD_BASIC_AUTH_HEADER="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton Basic (espace en tête)
-umask 077
-printf '%s' "$GRAFANA_CLOUD_OTLP_ENDPOINT" > /tmp/gc-endpoint
-printf '%s' "$GRAFANA_CLOUD_BASIC_AUTH_HEADER" > /tmp/gc-auth
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-cloud-otlp
+type: Opaque
+stringData:
+  endpoint: "$GRAFANA_CLOUD_OTLP_ENDPOINT"
+  auth_header: "$GRAFANA_CLOUD_BASIC_AUTH_HEADER"
+EOF
 unset GRAFANA_CLOUD_BASIC_AUTH_HEADER
-kubectl create secret generic grafana-cloud-otlp \
-  --from-file=endpoint=/tmp/gc-endpoint \
-  --from-file=auth_header=/tmp/gc-auth
-rm -f /tmp/gc-endpoint /tmp/gc-auth
-umask 022
 echo "Boutique : http://$FQDN:8080/"
 ```
 

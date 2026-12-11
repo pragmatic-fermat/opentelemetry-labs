@@ -420,21 +420,19 @@ kubectl get cm my-otel-demo-flagd-config -o yaml \
 <sub>15</sub> Attendez que le kubelet ait propagé le ConfigMap et que `flagd` renvoie `true` :
 
 ```bash
+ok=0
 for i in $(seq 1 24); do
   res=$(curl -s -X POST "http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service/ResolveBoolean" \
     -H "Content-Type: application/json" \
     -d '{"flagKey":"productCatalogFailure","context":{}}')
   if echo "$res" | jq -e '.value == true' >/dev/null 2>&1; then
     echo "$res" | jq .
-    break
-  fi
-  if [ "$i" -eq 24 ]; then
-    echo "Délai dépassé : le flag n'est pas encore actif" >&2
-    false
+    ok=1
     break
   fi
   sleep 5
 done
+[ "$ok" -eq 1 ] || { echo "Délai dépassé : le flag n'est pas encore actif" >&2; false; }
 ```
 
 ```json
@@ -489,21 +487,23 @@ Appliquez le correctif, attendez que `flagd` renvoie de nouveau `false`, puis v�
 kubectl get cm my-otel-demo-flagd-config -o yaml \
   | sed '/"productCatalogFailure":/,/"defaultVariant":/ s/"defaultVariant": "on"/"defaultVariant": "off"/' \
   | kubectl apply -f -
+ok=0
 for i in $(seq 1 24); do
   res=$(curl -s -X POST "http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service/ResolveBoolean" \
     -H "Content-Type: application/json" \
     -d '{"flagKey":"productCatalogFailure","context":{}}')
   if echo "$res" | jq -e '.value == false' >/dev/null 2>&1; then
-    curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
-    break
-  fi
-  if [ "$i" -eq 24 ]; then
-    echo "Délai dépassé : le flag est encore actif" >&2
-    false
+    ok=1
     break
   fi
   sleep 5
 done
+if [ "$ok" -eq 1 ]; then
+  curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
+else
+  echo "Délai dépassé : le flag est encore actif" >&2
+  false
+fi
 ```
 
 ```text
@@ -533,7 +533,7 @@ productCatalogFailure (off) : Fail product catalog service on a specific product
 recommendationServiceCacheFailure (off) : Fail recommendation service cache
 ```
 
-Choisissez l'un des flags (`paymentServiceFailure`, `cartServiceFailure`, `adServiceFailure`, `imageSlowLoad`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"` (ou une variante de délai pour `imageSlowLoad`), attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4, puis menez le diagnostic complet dans Grafana Cloud :
+Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailure`, `adServiceFailure`, `recommendationServiceCacheFailure`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
 
 1. observez le symptôme sur la boutique (`http://$FQDN:8080/`) en passant une commande ou en consultant des produits ;
 2. repérez les spans en erreur ou anormalement lents dans **Tempo** avec TraceQL (`{status=error}` ou `{duration > 1s}`) ;

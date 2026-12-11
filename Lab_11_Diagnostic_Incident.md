@@ -168,10 +168,15 @@ FQDN="otel-demo.${INGRESS_HOST}"
 FQDN_COLL="otel-demo-collector.${INGRESS_HOST}"
 GRAFANA_CLOUD_OTLP_ENDPOINT="https://otlp-gateway-prod-eu-west-2.grafana.net/otlp"   # <- valeur lue dans Grafana Cloud
  GRAFANA_CLOUD_BASIC_AUTH_HEADER="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton Basic (espace en tête)
-kubectl create secret generic grafana-cloud-otlp \
-  --from-literal=endpoint="$GRAFANA_CLOUD_OTLP_ENDPOINT" \
-  --from-literal=auth_header="$GRAFANA_CLOUD_BASIC_AUTH_HEADER"
+umask 077
+printf '%s' "$GRAFANA_CLOUD_OTLP_ENDPOINT" > /tmp/gc-endpoint
+printf '%s' "$GRAFANA_CLOUD_BASIC_AUTH_HEADER" > /tmp/gc-auth
 unset GRAFANA_CLOUD_BASIC_AUTH_HEADER
+kubectl create secret generic grafana-cloud-otlp \
+  --from-file=endpoint=/tmp/gc-endpoint \
+  --from-file=auth_header=/tmp/gc-auth
+rm -f /tmp/gc-endpoint /tmp/gc-auth
+umask 022
 echo "Boutique   : http://$FQDN:8080/"
 echo "Collecteur : http://$FQDN_COLL:8080/v1/traces"
 ```
@@ -300,7 +305,11 @@ spec:
   hostnames:
     - $FQDN_COLL
   rules:
-    - backendRefs:
+    - matches:
+        - path:
+            type: Exact
+            value: /v1/traces
+      backendRefs:
         - name: my-otel-demo-otelcol
           port: 4318
 EOF

@@ -5,7 +5,7 @@
 À la fin du lab, vous saurez :
 
 - configurer la connexion **OpenTelemetry Collector** dans Grafana Cloud et déployer l'OpenTelemetry Demo (Astronomy Shop) sur Kubernetes avec son chart Helm officiel ;
-- exposer la boutique et le **collector** par la Gateway API afin de collecter les traces du navigateur comme celles des microservices ;
+- exposer la boutique par la Gateway API et relayer les traces du navigateur vers le **collector** interne via `frontendproxy` ;
 - corréler les logs (Loki) et les traces (Tempo) côte à côte à partir du `trace_id` dans Grafana Cloud ;
 - activer des pannes par feature flags (`flagd`), mener un diagnostic du symptôme à la cause racine avec TraceQL et rédiger un compte rendu court (symptôme, preuves, cause, correctif).
 

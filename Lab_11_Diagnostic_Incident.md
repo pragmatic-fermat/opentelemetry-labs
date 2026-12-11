@@ -406,7 +406,7 @@ kubectl get cm my-otel-demo-flagd-config -o yaml \
 
 > [!WARNING]
 >
-> Le kubelet synchronise les volumes ConfigMap montés dans les pods environ une fois par minute (`syncFrequency`). Attendez soixante secondes que le fichier soit mis à jour dans le pod `flagd` : `flagd` recharge alors le fichier et notifie `productcatalogservice` sur son flux gRPC. Ne redémarrez pas le pod `flagd`, ce qui couperait le flux gRPC ouvert par `productcatalogservice`.
+> Le kubelet synchronise les volumes ConfigMap montés dans les pods périodiquement (`syncFrequency` plus le TTL de son cache). Attendez avec la boucle ci-dessous que le fichier soit mis à jour dans le pod `flagd` : `flagd` recharge alors le fichier et notifie `productcatalogservice` sur son flux gRPC. Ne redémarrez pas le pod `flagd`, ce qui couperait le flux gRPC ouvert par `productcatalogservice`.
 
 <sub>15</sub> Attendez que le kubelet ait propagé le ConfigMap et que `flagd` renvoie `true` :
 
@@ -419,6 +419,7 @@ for i in $(seq 1 24); do
     echo "$res" | jq .
     break
   fi
+  [ "$i" -eq 24 ] && { echo "Délai dépassé : le flag n'est pas encore actif" >&2; false; }
   sleep 5
 done
 ```
@@ -482,6 +483,7 @@ for i in $(seq 1 24); do
   if echo "$res" | jq -e '.value == false' >/dev/null 2>&1; then
     break
   fi
+  [ "$i" -eq 24 ] && { echo "Délai dépassé : le flag est encore actif" >&2; false; }
   sleep 5
 done
 curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
@@ -514,7 +516,7 @@ productCatalogFailure (off) : Fail product catalog service on a specific product
 recommendationServiceCacheFailure (off) : Fail recommendation service cache
 ```
 
-Choisissez l'un des flags (`paymentServiceFailure`, `cartServiceFailure`, `adServiceFailure`, `imageSlowLoad`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"` (ou une variante de délai pour `imageSlowLoad`), attendez soixante secondes, puis menez le diagnostic complet dans Grafana Cloud :
+Choisissez l'un des flags (`paymentServiceFailure`, `cartServiceFailure`, `adServiceFailure`, `imageSlowLoad`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"` (ou une variante de délai pour `imageSlowLoad`), attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4, puis menez le diagnostic complet dans Grafana Cloud :
 
 1. observez le symptôme sur la boutique (`http://$FQDN:8080/`) en passant une commande ou en consultant des produits ;
 2. repérez les spans en erreur ou anormalement lents dans **Tempo** avec TraceQL (`{status=error}` ou `{duration > 1s}`) ;

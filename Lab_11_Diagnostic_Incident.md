@@ -47,7 +47,7 @@ flowchart LR
     SVCS -.->|"traces, métriques, logs (OTLP)"| COLL
     FP -.->|"traces du navigateur (OTLP/HTTP)"| COLL
     subgraph PIPE["Pipelines du collector"]
-      REC["receivers<br/>otlp, hostmetrics"] --> PROC["processors<br/>k8sattributes, batch 5s"] --> EXP["exporters<br/>otlphttp/grafana_cloud, debug"]
+      REC["receivers<br/>otlp, hostmetrics"] --> PROC["processors<br/>memory_limiter, k8sattributes, batch 5s"] --> EXP["exporters<br/>otlphttp/grafana_cloud, debug"]
     end
     COLL --> REC
   end
@@ -155,9 +155,9 @@ NAME                                                CLASS     ADDRESS   PROGRAMM
 gateway.gateway.networking.k8s.io/traefik-gateway   traefik             True         20s
 ```
 
-### Préparer le fichier de valeurs Helm avec l'export Grafana Cloud
+### Préparer le Secret et le fichier de valeurs Helm avec l'export Grafana Cloud
 
-Créez le dossier de travail `~/lab11` et définissez les deux noms d'hôtes `sslip.io` ainsi que les deux variables relevées dans l'assistant Grafana Cloud. La ligne qui définit `GRAFANA_CLOUD_BASIC_AUTH_HEADER` commence par une espace : grâce à `HISTCONTROL=ignoreboth`, elle n'est pas enregistrée dans l'historique du terminal.
+Créez le dossier de travail `~/lab11`, définissez les deux noms d'hôtes `sslip.io` et enregistrez les deux variables relevées dans l'assistant Grafana Cloud dans un Secret Kubernetes `grafana-cloud-otlp`. La ligne qui définit `GRAFANA_CLOUD_BASIC_AUTH_HEADER` commence par une espace : grâce à `HISTCONTROL=ignoreboth`, elle n'est pas enregistrée dans l'historique du terminal, et le jeton ne figure ni dans `otel-values.yaml` ni dans le ConfigMap du **collector**.
 
 ```bash
 export HISTCONTROL=ignoreboth
@@ -168,11 +168,15 @@ FQDN="otel-demo.${INGRESS_HOST}"
 FQDN_COLL="otel-demo-collector.${INGRESS_HOST}"
 GRAFANA_CLOUD_OTLP_ENDPOINT="https://otlp-gateway-prod-eu-west-2.grafana.net/otlp"   # <- valeur lue dans Grafana Cloud
  GRAFANA_CLOUD_BASIC_AUTH_HEADER="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton Basic (espace en tête)
+kubectl create secret generic grafana-cloud-otlp \
+  --from-literal=endpoint="$GRAFANA_CLOUD_OTLP_ENDPOINT" \
+  --from-literal=auth_header="$GRAFANA_CLOUD_BASIC_AUTH_HEADER"
+unset GRAFANA_CLOUD_BASIC_AUTH_HEADER
 echo "Boutique   : http://$FQDN:8080/"
 echo "Collecteur : http://$FQDN_COLL:8080/v1/traces"
 ```
 
-<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`loadgenerator`, `accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`), configure l'URL OTLP publique pour les traces du navigateur, et branche les trois pipelines (`traces`, `metrics`, `logs`) du **collector** sur l'exporteur `otlphttp/grafana_cloud` :
+<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`loadgenerator`, `accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`), configure l'URL OTLP publique pour les traces du navigateur en restreignant les origines CORS à `http://$FQDN:8080`, injecte le Secret `grafana-cloud-otlp` dans l'environnement du **collector** via `extraEnvs`, et branche les trois pipelines (`traces`, `metrics`, `logs`) avec `[memory_limiter, batch]` sur l'exporteur `otlphttp/grafana_cloud` :
 
 ```bash
 cat > otel-values.yaml <<EOF
@@ -205,6 +209,17 @@ jaeger:
   enabled: false
 
 opentelemetry-collector:
+  extraEnvs:
+    - name: GRAFANA_CLOUD_OTLP_ENDPOINT
+      valueFrom:
+        secretKeyRef:
+          name: grafana-cloud-otlp
+          key: endpoint
+    - name: GRAFANA_CLOUD_BASIC_AUTH_HEADER
+      valueFrom:
+        secretKeyRef:
+          name: grafana-cloud-otlp
+          key: auth_header
   config:
     receivers:
       otlp:
@@ -212,17 +227,16 @@ opentelemetry-collector:
           http:
             cors:
               allowed_origins:
-                - "http://*"
-                - "https://*"
+                - "http://$FQDN:8080"
       hostmetrics:
         scrapers:
           load:
           memory:
     exporters:
       otlphttp/grafana_cloud:
-        endpoint: "$GRAFANA_CLOUD_OTLP_ENDPOINT"
+        endpoint: "\${env:GRAFANA_CLOUD_OTLP_ENDPOINT}"
         headers:
-          Authorization: "$GRAFANA_CLOUD_BASIC_AUTH_HEADER"
+          Authorization: "\${env:GRAFANA_CLOUD_BASIC_AUTH_HEADER}"
     processors:
       batch:
         timeout: 5s
@@ -231,19 +245,22 @@ opentelemetry-collector:
       pipelines:
         traces:
           receivers: [otlp]
-          processors: [batch]
+          processors: [memory_limiter, batch]
           exporters: [otlphttp/grafana_cloud, debug]
         metrics:
           receivers: [otlp, hostmetrics]
-          processors: [batch]
+          processors: [memory_limiter, batch]
           exporters: [otlphttp/grafana_cloud, debug]
         logs:
           receivers: [otlp]
-          processors: [batch]
+          processors: [memory_limiter, batch]
           exporters: [otlphttp/grafana_cloud, debug]
 EOF
-chmod 600 otel-values.yaml
 ```
+
+> [!WARNING]
+>
+> Dans ce lab, la route `collecteur` expose `/v1/traces` en HTTP sur le port 8080 afin de recevoir directement les spans du navigateur. En production, un point d'entrée OTLP exposé aux navigateurs doit être servi en HTTPS derrière une passerelle applicative avec limitation de débit et de taille de requête (rate-limiting), pour empêcher qu'un tiers n'injecte de la télémétrie arbitraire ou n'épuise le quota du backend.
 
 Ajoutez le dépôt Helm OpenTelemetry et installez la release `my-otel-demo` en version `0.31.0` :
 
@@ -391,13 +408,19 @@ kubectl get cm my-otel-demo-flagd-config -o yaml \
 >
 > Le kubelet synchronise les volumes ConfigMap montés dans les pods environ une fois par minute (`syncFrequency`). Attendez soixante secondes que le fichier soit mis à jour dans le pod `flagd` : `flagd` recharge alors le fichier et notifie `productcatalogservice` sur son flux gRPC. Ne redémarrez pas le pod `flagd`, ce qui couperait le flux gRPC ouvert par `productcatalogservice`.
 
-<sub>15</sub> Attendez soixante secondes, puis vérifiez que le flag est passé à `true` :
+<sub>15</sub> Attendez que le kubelet ait propagé le ConfigMap et que `flagd` renvoie `true` :
 
 ```bash
-sleep 60
-curl -s -X POST "http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service/ResolveBoolean" \
-  -H "Content-Type: application/json" \
-  -d '{"flagKey":"productCatalogFailure","context":{}}' | jq .
+for i in $(seq 1 24); do
+  res=$(curl -s -X POST "http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service/ResolveBoolean" \
+    -H "Content-Type: application/json" \
+    -d '{"flagKey":"productCatalogFailure","context":{}}')
+  if echo "$res" | jq -e '.value == true' >/dev/null 2>&1; then
+    echo "$res" | jq .
+    break
+  fi
+  sleep 5
+done
 ```
 
 ```json
@@ -446,13 +469,21 @@ Vous pouvez également partir des erreurs sans connaître le `trace_id` à l'ava
 - **Cause** : `Status Message: Error: ProductCatalogService Fail Feature Flag Enabled` sur le span gRPC `oteldemo.ProductCatalogService/GetProduct`.
 - **Correctif** : remettre `productCatalogFailure` à `"off"` dans `my-otel-demo-flagd-config`.
 
-Appliquez le correctif, attendez soixante secondes et vérifiez que l'API produit répond de nouveau `200` :
+Appliquez le correctif, attendez que `flagd` renvoie de nouveau `false`, puis vérifiez que l'API produit répond `200` :
 
 ```bash
 kubectl get cm my-otel-demo-flagd-config -o yaml \
   | sed '/"productCatalogFailure":/,/"defaultVariant":/ s/"defaultVariant": "on"/"defaultVariant": "off"/' \
   | kubectl apply -f -
-sleep 60
+for i in $(seq 1 24); do
+  res=$(curl -s -X POST "http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service/ResolveBoolean" \
+    -H "Content-Type: application/json" \
+    -d '{"flagKey":"productCatalogFailure","context":{}}')
+  if echo "$res" | jq -e '.value == false' >/dev/null 2>&1; then
+    break
+  fi
+  sleep 5
+done
 curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
 ```
 

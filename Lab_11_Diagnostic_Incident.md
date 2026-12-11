@@ -42,10 +42,10 @@ flowchart LR
   subgraph K8S["Cluster KinD sur clt-N (chart opentelemetry-demo)"]
     FP["frontendproxy<br/>HTTPRoute boutique (:8080)"]
     SVCS["Microservices de la Demo<br/>frontend, cart, checkout, catalog"]
-    COLL["opentelemetry-collector<br/>HTTPRoute collecteur (:8080)"]
+    COLL["opentelemetry-collector"]
     FP -->|"requêtes HTTP"| SVCS
     SVCS -.->|"traces, métriques, logs (OTLP)"| COLL
-    FP -.->|"traces du navigateur (OTLP/HTTP)"| COLL
+    FP -.->|"/otlp-http/v1/traces (traces navigateur)"| COLL
     subgraph PIPE["Pipelines du collector"]
       REC["receivers<br/>otlp, hostmetrics"] --> PROC["processors<br/>memory_limiter, k8sattributes, batch 5s"] --> EXP["exporters<br/>otlphttp/grafana_cloud, debug"]
     end
@@ -83,10 +83,10 @@ flowchart LR
 | Image `otelcol-contrib` du chart | 0.102.1 |
 | Image `flagd` du chart | v0.10.1 |
 
-Deux noms d'hôtes s'appuient sur `sslip.io` et résolvent vers l'adresse publique de `clt-N`, sur le port `TCP/8080` publié par KinD :
+Le nom d'hôte de la boutique s'appuie sur `sslip.io` et résout vers l'adresse publique de `clt-N`, sur le port `TCP/8080` publié par KinD :
 
-- `http://otel-demo.$INGRESS_HOST:8080/` : l'interface web de la boutique ;
-- `http://otel-demo-collector.$INGRESS_HOST:8080/v1/traces` : le récepteur OTLP/HTTP pour les traces émises directement par le JavaScript du navigateur.
+- `http://otel-demo.$INGRESS_HOST:8080/` : l'interface web de la boutique (`frontendproxy`) ;
+- `http://otel-demo.$INGRESS_HOST:8080/otlp-http/v1/traces` : le chemin relayé par `frontendproxy` vers le **collector** interne pour les traces émises par le JavaScript du navigateur.
 
 ## 1. Configurer la connexion OpenTelemetry dans Grafana Cloud
 
@@ -157,7 +157,7 @@ gateway.gateway.networking.k8s.io/traefik-gateway   traefik             True    
 
 ### Préparer le Secret et le fichier de valeurs Helm avec l'export Grafana Cloud
 
-Créez le dossier de travail `~/lab11`, définissez les deux noms d'hôtes `sslip.io` et enregistrez les deux variables relevées dans l'assistant Grafana Cloud dans un Secret Kubernetes `grafana-cloud-otlp`. La ligne qui définit `GRAFANA_CLOUD_BASIC_AUTH_HEADER` commence par une espace : grâce à `HISTCONTROL=ignoreboth`, elle n'est pas enregistrée dans l'historique du terminal, et le jeton ne figure ni dans `otel-values.yaml` ni dans le ConfigMap du **collector**.
+Créez le dossier de travail `~/lab11`, définissez le nom d'hôte `sslip.io` de la boutique et enregistrez les deux variables relevées dans l'assistant Grafana Cloud dans un Secret Kubernetes `grafana-cloud-otlp`. La ligne qui définit `GRAFANA_CLOUD_BASIC_AUTH_HEADER` commence par une espace : grâce à `HISTCONTROL=ignoreboth`, elle n'est pas enregistrée dans l'historique du terminal, et le jeton ne figure ni dans `otel-values.yaml` ni dans le ConfigMap du **collector**.
 
 ```bash
 export HISTCONTROL=ignoreboth
@@ -165,7 +165,6 @@ mkdir -p ~/lab11
 cd ~/lab11
 INGRESS_HOST="$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
 FQDN="otel-demo.${INGRESS_HOST}"
-FQDN_COLL="otel-demo-collector.${INGRESS_HOST}"
 GRAFANA_CLOUD_OTLP_ENDPOINT="https://otlp-gateway-prod-eu-west-2.grafana.net/otlp"   # <- valeur lue dans Grafana Cloud
  GRAFANA_CLOUD_BASIC_AUTH_HEADER="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton Basic (espace en tête)
 umask 077
@@ -177,11 +176,10 @@ kubectl create secret generic grafana-cloud-otlp \
   --from-file=auth_header=/tmp/gc-auth
 rm -f /tmp/gc-endpoint /tmp/gc-auth
 umask 022
-echo "Boutique   : http://$FQDN:8080/"
-echo "Collecteur : http://$FQDN_COLL:8080/v1/traces"
+echo "Boutique : http://$FQDN:8080/"
 ```
 
-<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`loadgenerator`, `accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`), configure l'URL OTLP publique pour les traces du navigateur en restreignant les origines CORS à `http://$FQDN:8080`, injecte le Secret `grafana-cloud-otlp` dans l'environnement du **collector** via `extraEnvs`, et branche les trois pipelines (`traces`, `metrics`, `logs`) avec `[memory_limiter, batch]` sur l'exporteur `otlphttp/grafana_cloud` :
+<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`loadgenerator`, `accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`), dirige les traces du navigateur vers `http://$FQDN:8080/otlp-http/v1/traces` (chemin relayé en interne par `frontendproxy` vers le **collector**, sans exposer le Service du **collector** publiquement), injecte le Secret `grafana-cloud-otlp` dans l'environnement du **collector** via `extraEnvs`, et branche les trois pipelines (`traces`, `metrics`, `logs`) avec `[memory_limiter, batch]` sur l'exporteur `otlphttp/grafana_cloud` :
 
 ```bash
 cat > otel-values.yaml <<EOF
@@ -192,7 +190,7 @@ components:
     enabled: true
     envOverrides:
       - name: PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
-        value: http://$FQDN_COLL:8080/v1/traces
+        value: http://$FQDN:8080/otlp-http/v1/traces
   loadgenerator:
     enabled: false
   accountingService:
@@ -263,10 +261,6 @@ opentelemetry-collector:
 EOF
 ```
 
-> [!WARNING]
->
-> Dans ce lab, la route `collecteur` expose `/v1/traces` en HTTP sur le port 8080 afin de recevoir directement les spans du navigateur. En production, un point d'entrée OTLP exposé aux navigateurs doit être servi en HTTPS derrière une passerelle applicative avec limitation de débit et de taille de requête (rate-limiting), pour empêcher qu'un tiers n'injecte de la télémétrie arbitraire ou n'épuise le quota du backend.
-
 Ajoutez le dépôt Helm OpenTelemetry et installez la release `my-otel-demo` en version `0.31.0` :
 
 ```bash
@@ -275,7 +269,7 @@ helm repo update
 helm install my-otel-demo open-telemetry/opentelemetry-demo --values otel-values.yaml --version 0.31.0
 ```
 
-<sub>9</sub> La sortie d'installation mentionne `kubectl port-forward`, qui n'est pas nécessaire ici : vous exposez la boutique et le **collector** à travers la Gateway API par deux `HTTPRoute` rattachées à `traefik-gateway`. Les deux noms d'hôtes (`$FQDN` et `$FQDN_COLL`) partagent le port `8080` de `clt-N` et sont distingués par l'en-tête `Host` :
+<sub>9</sub> La sortie d'installation mentionne `kubectl port-forward`, qui n'est pas nécessaire ici : vous exposez `frontendproxy` à travers la Gateway API par une `HTTPRoute` rattachée à `traefik-gateway` :
 
 ```bash
 cat > routes.yaml <<EOF
@@ -293,34 +287,14 @@ spec:
     - backendRefs:
         - name: my-otel-demo-frontendproxy
           port: 8080
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: collecteur
-spec:
-  parentRefs:
-    - name: traefik-gateway
-      namespace: traefik
-  hostnames:
-    - $FQDN_COLL
-  rules:
-    - matches:
-        - path:
-            type: Exact
-            value: /v1/traces
-      backendRefs:
-        - name: my-otel-demo-otelcol
-          port: 4318
 EOF
 kubectl apply -f routes.yaml
 kubectl get httproute
 ```
 
 ```text
-NAME         HOSTNAMES                                             AGE
-boutique     ["otel-demo.152-42-131-62.sslip.io"]                  5s
-collecteur   ["otel-demo-collector.152-42-131-62.sslip.io"]        5s
+NAME       HOSTNAMES                                  AGE
+boutique   ["otel-demo.152-42-131-62.sslip.io"]       5s
 ```
 
 Attendez une à deux minutes que les images des microservices soient téléchargées sur les nœuds workers, puis vérifiez la répartition des pods :
@@ -340,7 +314,7 @@ kubectl get pods -o wide --no-headers | awk '{print $7}' | sort | uniq -c
 
 ## 3. Corréler les logs et les traces dans Grafana Cloud
 
-Dans les outils de développement de votre navigateur (onglet **Network**), observez les requêtes envoyées lors de votre navigation : le SDK JavaScript du navigateur envoie directement ses spans au **collector** via `http://$FQDN_COLL:8080/v1/traces` :
+Dans les outils de développement de votre navigateur (onglet **Network**), observez les requêtes envoyées lors de votre navigation : le SDK JavaScript du navigateur envoie directement ses spans via `http://$FQDN:8080/otlp-http/v1/traces`, que `frontendproxy` relaie en interne au **collector** :
 
 ![Traces OTLP émises par le navigateur vers le collector](img/lab11-browser-traces.png)
 

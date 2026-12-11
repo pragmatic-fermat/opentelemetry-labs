@@ -428,7 +428,11 @@ for i in $(seq 1 24); do
     echo "$res" | jq .
     break
   fi
-  [ "$i" -eq 24 ] && { echo "Délai dépassé : le flag n'est pas encore actif" >&2; false; }
+  if [ "$i" -eq 24 ]; then
+    echo "Délai dépassé : le flag n'est pas encore actif" >&2
+    false
+    break
+  fi
   sleep 5
 done
 ```
@@ -490,12 +494,16 @@ for i in $(seq 1 24); do
     -H "Content-Type: application/json" \
     -d '{"flagKey":"productCatalogFailure","context":{}}')
   if echo "$res" | jq -e '.value == false' >/dev/null 2>&1; then
+    curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
     break
   fi
-  [ "$i" -eq 24 ] && { echo "Délai dépassé : le flag est encore actif" >&2; false; }
+  if [ "$i" -eq 24 ]; then
+    echo "Délai dépassé : le flag est encore actif" >&2
+    false
+    break
+  fi
   sleep 5
 done
-curl -s -o /dev/null -w "%{http_code}\n" "http://$FQDN:8080/api/products/OLJCESPC7Z"
 ```
 
 ```text

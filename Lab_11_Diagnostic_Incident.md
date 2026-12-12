@@ -17,7 +17,9 @@
 - [3. Corréler les logs et les traces dans Grafana Cloud](#3-corréler-les-logs-et-les-traces-dans-grafana-cloud)
 - [4. Premier incident : panne sur le catalogue produits](#4-premier-incident--panne-sur-le-catalogue-produits)
 - [5. Deuxième incident : cas libre](#5-deuxième-incident--cas-libre)
-- [6. Synthèse : la méthode](#6-synthèse--la-méthode)
+- [6. Un incident tiré au sort](#6-un-incident-tiré-au-sort)
+- [7. Des images qui tardent à s'afficher](#7-des-images-qui-tardent-à-safficher)
+- [8. Synthèse : la méthode](#8-synthèse--la-méthode)
 - [Cleanup](#cleanup)
 
 # Détail
@@ -516,9 +518,44 @@ Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailur
 3. croisez avec les logs correspondants dans **Loki** en utilisant le `trace_id` et la vue **Split** ;
 4. rédigez le compte rendu court (symptôme, preuves, cause, correctif) et remettez le flag à `"off"`.
 
-## 6. Synthèse : la méthode
+## 6. Un incident tiré au sort
 
-<sub>20</sub> Comparez les démarches suivies : les signaux consultés en premier peuvent varier (partir d'un log Loki pour ouvrir la trace Tempo par son `trace_id`, ou partir d'une requête TraceQL `{status=error}` dans Tempo pour inspecter le `Status Message` et les logs du span), mais la chaîne de preuves reste la même :
+<sub>20</sub> Un incident est maintenant déclenché sur votre environnement. Copiez le script fourni dans le dépôt et lancez-le avec l'argument `1` : il tire au sort l'un des flags booléens de la Demo, de façon reproductible pour votre `LAB_ID`, l'active dans `my-otel-demo-flagd-config`, attend que `flagd` ait pris le changement en compte, puis affiche uniquement le symptôme remonté par les utilisateurs :
+
+```bash
+cp ~/opentelemetry-labs/config/lab11/injecter-incident.sh ~/lab11/
+cd ~/lab11
+./injecter-incident.sh 1
+```
+
+```text
+Symptôme : des utilisateurs signalent que le panier ne répond plus.
+```
+
+Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
+
+## 7. Des images qui tardent à s'afficher
+
+<sub>21</sub> Déclenchez un second incident avec le même script et l'argument `2` :
+
+```bash
+cd ~/lab11
+./injecter-incident.sh 2
+```
+
+```text
+Symptôme : des utilisateurs signalent que les images des produits mettent plusieurs secondes à apparaître.
+```
+
+> [!TIP]
+>
+> Un incident sans erreur ne se repère pas par le statut des spans. Comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`.
+
+Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
+
+## 8. Synthèse : la méthode
+
+<sub>22</sub> Comparez les démarches suivies : les signaux consultés en premier peuvent varier (partir d'un log Loki pour ouvrir la trace Tempo par son `trace_id`, ou partir d'une requête TraceQL `{status=error}` dans Tempo pour inspecter le `Status Message` et les logs du span), mais la chaîne de preuves reste la même :
 
 1. **Observer le symptôme** côté utilisateur (code HTTP, composant en erreur dans la page, lenteur).
 2. **Circonscrire le service et l'opération** avec une requête TraceQL ou les métriques dans Grafana Cloud.
@@ -536,4 +573,4 @@ kind delete cluster --name cluster
 rm -rf ~/lab11 /tmp/traefik-values.yaml
 ```
 
-<sub>21</sub> Le compte Grafana Cloud reste en place après l'arrêt du cluster. Si vous ne comptez pas le réutiliser, révoquez le jeton depuis la page **Access Policies** de votre portail Grafana Cloud.
+<sub>23</sub> Le compte Grafana Cloud reste en place après l'arrêt du cluster. Si vous ne comptez pas le réutiliser, révoquez le jeton depuis la page **Access Policies** de votre portail Grafana Cloud.

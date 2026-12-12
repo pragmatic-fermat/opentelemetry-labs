@@ -181,7 +181,7 @@ unset GRAFANA_CLOUD_BASIC_AUTH_HEADER
 echo "Boutique : http://$FQDN:8080/"
 ```
 
-<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`loadgenerator`, `accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`), dirige les traces du navigateur vers `http://$FQDN:8080/otlp-http/v1/traces` (chemin relayé en interne par `frontendproxy` vers le **collector**, sans exposer le Service du **collector** publiquement), injecte le Secret `grafana-cloud-otlp` dans l'environnement du **collector** via `extraEnvs`, et branche les trois pipelines (`traces`, `metrics`, `logs`) avec `[memory_limiter, batch]` sur l'exporteur `otlphttp/grafana_cloud` :
+<sub>8</sub> Générez ensuite `otel-values.yaml`. Ce fichier désactive les services qui épuiseraient le quota gratuit (`accountingService`, `frauddetectionService`) ainsi que les quatre backends locaux (`opensearch`, `grafana`, `prometheus`, `jaeger`). Il garde le `loadgenerator` mais le limite à un seul utilisateur Locust, sans trafic navigateur : quelques requêtes par minute suffisent à produire en continu des traces et des logs porteurs de `trace_id`, sans saturer le quota ni lancer de navigateur headless. Il dirige les traces du navigateur vers `http://$FQDN:8080/otlp-http/v1/traces` (chemin relayé en interne par `frontendproxy` vers le **collector**, sans exposer le Service du **collector** publiquement), injecte le Secret `grafana-cloud-otlp` dans l'environnement du **collector** via `extraEnvs`, et branche les trois pipelines (`traces`, `metrics`, `logs`) avec `[memory_limiter, batch]` sur l'exporteur `otlphttp/grafana_cloud` :
 
 ```bash
 cat > otel-values.yaml <<EOF
@@ -194,7 +194,14 @@ components:
       - name: PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
         value: http://$FQDN:8080/otlp-http/v1/traces
   loadgenerator:
-    enabled: false
+    enabled: true
+    envOverrides:
+      - name: LOCUST_USERS
+        value: "1"
+      - name: LOCUST_SPAWN_RATE
+        value: "0.5"
+      - name: LOCUST_BROWSER_TRAFFIC_ENABLED
+        value: "false"
   accountingService:
     enabled: false
   frauddetectionService:
@@ -312,7 +319,7 @@ kubectl get pods -o wide --no-headers | awk '{print $7}' | sort | uniq -c
 
 > [!NOTE]
 >
-> Les chemins `/grafana/`, `/loadgen/` et `/jaeger/ui/` répondent `503` : ces composants locaux ont été désactivés dans `otel-values.yaml`, puisque toute la télémétrie part vers Grafana Cloud.
+> Les chemins `/grafana/` et `/jaeger/ui/` répondent `503` : ces composants locaux ont été désactivés dans `otel-values.yaml`, puisque toute la télémétrie part vers Grafana Cloud. Le chemin `/loadgen/` répond `200` puisque le générateur est conservé, mais le lab n'utilise pas son interface.
 
 ## 3. Corréler les logs et les traces dans Grafana Cloud
 
@@ -328,9 +335,13 @@ Ouvrez maintenant **Explore** dans le menu latéral de Grafana Cloud, sélection
 
 ![Consultation des logs de recommendationservice dans Grafana Cloud (Loki)](img/lab11-loki-logs.png)
 
-<sub>12</sub> Dépliez une ligne de log pour inspecter ses champs : chaque log structuré porte le `trace_id` et le `span_id` de la requête qui l'a produit, ainsi que `service_namespace = opentelemetry-demo` :
+<sub>12</sub> Dépliez une ligne de log issue d'une requête pour inspecter ses champs : elle porte le `trace_id` et le `span_id` de la requête qui l'a produit, ainsi que `service_namespace = opentelemetry-demo` :
 
 ![Champ trace_id présent dans les détails d'une ligne de log Loki](img/lab11-loki-traceid.png)
+
+> [!NOTE]
+>
+> Seuls les logs émis pendant le traitement d'une requête portent ce contexte de trace. Les lignes de démarrage ou de maintenance, comme celles de Kafka, en sont dépourvues. Le `loadgenerator` réglé sur un utilisateur fournit ce trafic en continu, sans que la corrélation dépende de votre navigation.
 
 Copiez la valeur de `trace_id`, basculez la source de données d'**Explore** sur **Tempo** (`grafanacloud-<instance>-traces`) et collez cet identifiant dans la requête TraceQL : vous obtenez le waterfall complet de la trace distribuée à travers `frontendproxy`, `frontend`, `recommendationservice`, `flagd` et `productcatalogservice` :
 
@@ -488,11 +499,11 @@ fi
 
 ## 5. Deuxième incident : cas libre
 
-<sub>19</sub> Le ConfigMap `my-otel-demo-flagd-config` contient d'autres pannes préconfigurées. Affichez leur liste et leur description :
+<sub>19</sub> Le ConfigMap `my-otel-demo-flagd-config` contient d'autres pannes préconfigurées. Affichez leur liste et leur description, triées pour ne pas dépendre de l'ordre des clés du ConfigMap :
 
 ```bash
 kubectl get cm my-otel-demo-flagd-config -o jsonpath='{.data.demo\.flagd\.json}' \
-  | jq -r '.flags | to_entries[] | "\(.key) (\(.value.defaultVariant)) : \(.value.description)"'
+  | jq -r '.flags | to_entries[] | "\(.key) (\(.value.defaultVariant)) : \(.value.description)"' | sort
 ```
 
 ```text

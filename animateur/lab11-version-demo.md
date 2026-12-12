@@ -16,7 +16,7 @@ Le déroulé déploie la Demo sur un cluster KinD `cluster` à quatre nœuds sur
 
 État vérifié le 12 décembre sur `clt-0` : release `my-otel-demo` installée, 18 pods, tous les flags à `off`, clone du dépôt à `270b95a`, script `injecter-incident.sh` présent. `main` est à `270b95a`, les PR 120, 121, 122 et 123 sont fusionnées, aucune PR ouverte.
 
-Les accès Grafana Cloud utilisés pour les rejeux sont dans `/home/secrets.txt`, hors du checkout : le fichier a été déplacé hors du dépôt le 12 décembre, avec des droits `600`, précisément parce qu'il n'est pas couvert par `.gitignore` (choix de l'utilisateur de ne pas ajouter de règle d'exclusion). Étant hors du checkout, il ne peut pas être indexé ni embarqué dans une archive du dépôt, et aucune valeur de ce fichier n'a été publiée dans une PR ou dans la documentation. Les machines `clt-0.monlab.top` et `srv-0.monlab.top` sont joignables par la clé SSH locale, et l'état Terraform local dans `tf/` porte `group_count=1`. Terraform Cloud est signalé indisponible pour cause d'incident de sécurité, information donnée par l'utilisateur et non vérifiée par moi.
+Les accès Grafana Cloud utilisés pour les rejeux sont dans `secrets.txt`, à la racine du checkout : le fichier est ignoré par `.gitignore` (règle ajoutée le 12 décembre), donc non versionné et absent de `git status`, avec des droits `600`. Aucune valeur de ce fichier n'a été publiée dans une PR ou dans la documentation. Les machines `clt-0.monlab.top` et `srv-0.monlab.top` sont joignables par la clé SSH locale, et l'état Terraform local dans `tf/` porte `group_count=1`. Terraform Cloud est signalé indisponible pour cause d'incident de sécurité, information donnée par l'utilisateur et non vérifiée par moi.
 
 ## Ce que la dernière version apporte
 

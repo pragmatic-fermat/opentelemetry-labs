@@ -12,9 +12,10 @@ secrets.auto.tfvars
 # Document de genèse des labs (conversation exportée), local et non publié
 Export_Conversation_OpenTelemetry.md
 
-# Identifiants locaux (mot de passe root des machines de lab)
+# Identifiants locaux (mot de passe root des machines de lab, accès Grafana Cloud)
 creds.txt
 deploy_key
+secrets.txt
 
 # Consignes de rédaction conservées en local, hors du dépôt
 CLAUDE.md

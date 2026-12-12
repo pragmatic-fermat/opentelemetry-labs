@@ -513,9 +513,9 @@ recommendationServiceCacheFailure (off) : Fail recommendation service cache
 
 > [!NOTE]
 >
-> La liste du ConfigMap contient aussi `adServiceFailure`, mais sa règle de ciblage ne l'active que pour une fraction des requêtes : la panne serait intermittente. Les trois flags proposés dans la suite sont ceux dont l'effet est stable.
+> La liste du ConfigMap contient d'autres flags, mais seuls deux scénarios ont été rejoués pour ce lab et sont proposés en exercice. Une règle de ciblage ou une charge intermittente rend les autres pannes difficiles à diagnostiquer en séance : `paymentServiceFailure` est le seul à retenir ici.
 
-Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailure`, `recommendationServiceCacheFailure`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
+Activez le flag booléen `paymentServiceFailure` en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
 
 1. observez le symptôme sur la boutique (`http://$FQDN:8080/`) en passant une commande ou en consultant des produits ;
 2. repérez les spans en erreur ou anormalement lents dans **Tempo** avec TraceQL (`{status=error}` ou `{duration > 1s}`) ;
@@ -524,25 +524,25 @@ Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailur
 
 ## 6. Un incident tiré au sort
 
-<sub>20</sub> Un incident est maintenant déclenché sur votre environnement. Copiez le script fourni dans le dépôt et lancez-le avec l'argument `1` : il tire au sort l'un des flags booléens de la Demo, de façon reproductible pour votre `LAB_ID`, l'active dans `my-otel-demo-flagd-config`, attend que `flagd` ait pris le changement en compte, puis affiche uniquement le symptôme remonté par les utilisateurs :
+<sub>20</sub> Un incident est maintenant déclenché sur votre environnement. Copiez le script fourni dans le dépôt et lancez-le sans argument : il choisit l'un des incidents de la Demo de façon reproductible pour votre `LAB_ID`, l'active dans `my-otel-demo-flagd-config`, attend que `flagd` ait pris le changement en compte, puis affiche uniquement le symptôme remonté par les utilisateurs :
 
 ```bash
 cp ~/opentelemetry-labs/config/lab11/injecter-incident.sh ~/lab11/
 cd ~/lab11
-./injecter-incident.sh 1
+./injecter-incident.sh
 ```
 
 Le symptôme affiché dépend du tirage de votre `LAB_ID`. Voici un exemple :
 
 ```text
-Symptôme : des utilisateurs signalent que le panier ne répond plus.
+Symptôme : des utilisateurs signalent que la validation d'une commande échoue au paiement.
 ```
 
-<sub>21</sub> Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
+<sub>21</sub> Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Relancer le script sans argument désactive l'incident en cours et active le suivant. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
 
 ## 7. Des images qui tardent à s'afficher
 
-Déclenchez un second incident avec le même script et l'argument `2` :
+Déclenchez un second incident avec le même script et l'argument `2` : il désactive d'abord le scénario précédent avant d'activer celui-ci.
 
 ```bash
 cd ~/lab11
@@ -557,7 +557,7 @@ Symptôme : des utilisateurs signalent que les images des produits mettent plusi
 >
 > Un incident sans erreur ne se repère pas par le statut des spans. Comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`.
 
-<sub>22</sub> Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
+<sub>22</sub> Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Sans argument, le script alterne entre les deux incidents : chaque relance désactive le précédent. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
 
 ## 8. Synthèse : la méthode
 

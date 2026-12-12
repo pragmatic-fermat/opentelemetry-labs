@@ -18,7 +18,7 @@
 - [4. Premier incident : panne sur le catalogue produits](#4-premier-incident--panne-sur-le-catalogue-produits)
 - [5. Deuxième incident : cas libre](#5-deuxième-incident--cas-libre)
 - [6. Un incident tiré au sort](#6-un-incident-tiré-au-sort)
-- [7. Des images qui tardent à s'afficher](#7-des-images-qui-tardent-à-safficher)
+- [7. Un second incident](#7-un-second-incident)
 - [8. Synthèse : la méthode](#8-synthèse--la-méthode)
 - [Cleanup](#cleanup)
 
@@ -540,13 +540,13 @@ Symptôme : des utilisateurs signalent que la validation d'une commande échoue 
 
 <sub>21</sub> Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Relancer le script sans argument désactive l'incident en cours et active le suivant. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
 
-## 7. Des images qui tardent à s'afficher
+## 7. Un second incident
 
-Déclenchez un second incident avec le même script et l'argument `2` : il désactive d'abord le scénario précédent avant d'activer celui-ci.
+Relancez le script sans argument : il désactive l'incident précédent et active l'autre scénario, dont le symptôme diffère du premier. Voici un exemple de sortie :
 
 ```bash
 cd ~/lab11
-./injecter-incident.sh 2
+./injecter-incident.sh
 ```
 
 ```text
@@ -555,9 +555,9 @@ Symptôme : des utilisateurs signalent que les images des produits mettent plusi
 
 > [!TIP]
 >
-> Un incident sans erreur ne se repère pas par le statut des spans. Comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`.
+> Un incident sans erreur ne se repère pas par le statut des spans : comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`. Si le symptôme annonce une erreur, partez de `{.http.status_code = 500}` ou `{status=error}`.
 
-<sub>22</sub> Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Sans argument, le script alterne entre les deux incidents : chaque relance désactive le précédent. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
+<sub>22</sub> Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Chaque relance sans argument alterne entre les deux incidents en désactivant le précédent. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
 
 ## 8. Synthèse : la méthode
 

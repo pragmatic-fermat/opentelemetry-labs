@@ -10,7 +10,7 @@
 | 4. Premier incident : panne sur le catalogue produits | 25 min |
 | 5. Deuxième incident : cas libre | 20 min |
 | 6. Un incident tiré au sort | 15 min |
-| 7. Des images qui tardent à s'afficher | 15 min |
+| 7. Un second incident | 15 min |
 | 8. Synthèse et Cleanup | 10 min |
 
 Total indicatif : environ 2 h 25. Les parties 5 à 7 sont des cas libres : en cas de retard, retirer la partie 5 en premier, puis la partie 6.
@@ -26,13 +26,13 @@ Seuls deux scénarios ont été rejoués sur `clt-0` et sont proposés en exerci
 
 La variante `5sec` a été retirée : `10sec` suffit et rend l'écart de durée plus lisible.
 
-Le tirage est déterministe : premier scénario choisi par l'empreinte SHA-256 de `incident-$LAB_ID` (modulo 2), puis alternance à chaque relance. Le dernier scénario activé est mémorisé dans `~/lab11/.incident-dernier` (un simple `0` ou `1`, sans nom de flag) : relancer le script désactive donc l'incident précédent et active l'autre. Avec `LAB_ID` de 0 à 6, le premier tirage donne `images` pour 3 et 5, et `paiement` pour 0, 1, 2, 4, 6.
+Le tirage est déterministe : premier scénario choisi par l'empreinte SHA-256 de `incident-$LAB_ID` (modulo 2), puis alternance à chaque relance. Le dernier scénario activé est mémorisé dans `~/lab11/.incident-dernier` (un simple `0` ou `1`, sans nom de flag) : relancer le script désactive donc l'incident précédent et active l'autre. Les parties 6 et 7 lancent toutes les deux le script sans argument, ce qui garantit deux incidents distincts quel que soit le premier tirage. Avec `LAB_ID` de 0 à 6, le premier tirage donne `images` pour 3 et 5, et `paiement` pour 0, 1, 2, 4, 6.
 
 Options réservées à l'animateur :
 
 - `./injecter-incident.sh --afficher` annonce le prochain tirage sans rien activer ;
 - `./injecter-incident.sh --reset` remet tous les flags à `off` entre deux incidents ou en fin de séance ;
-- `./injecter-incident.sh 1` et `./injecter-incident.sh 2` imposent un scénario, ce que font les parties 6 et 7 avec l'argument `2` pour la seconde.
+- `./injecter-incident.sh 1` et `./injecter-incident.sh 2` imposent un scénario, pour préparer ou rejouer une énigme précise.
 
 Scénarios écartés faute de rejeu concluant : `cartServiceFailure` (ne touche que `EmptyCart` via un store Redis `badhost:1234`, aucune erreur observée sur trente appels `/api/cart` et un checkout en `200`), `recommendationServiceCacheFailure` (active une fuite de cache, donc une dérive de durée et de mémoire, sans span en erreur), et `adServiceFailure` (`targeting.fractional` à 10 % / 90 %). La partie 5 ne propose plus que `paymentServiceFailure`.
 

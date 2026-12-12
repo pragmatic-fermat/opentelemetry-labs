@@ -22,7 +22,7 @@ CM=my-otel-demo-flagd-config
 url_flagd() {
   local host="${LAB11_FQDN:-}" ip
   if [ -z "$host" ]; then
-    ip=$(curl -sf --max-time 5 https://api.ipify.org) || return 1
+    ip=$(curl -sf --connect-timeout 3 --max-time 5 https://api.ipify.org) || return 1
     host="otel-demo.$(echo "$ip" | tr '.' '-').sslip.io"
   fi
   echo "http://$host:8080/flagservice/flagd.evaluation.v1.Service"
@@ -51,12 +51,12 @@ attendre_off() {
   for i in $(seq 1 24); do
     ok=1
     for f in "${FLAGS[@]}"; do
-      res=$(curl -s -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
+      res=$(curl -s --connect-timeout 3 --max-time 5 -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
         -d "{\"flagKey\":\"$f\",\"context\":{}}") || res=""
       echo "$res" | jq -e '.value == false' >/dev/null 2>&1 || { ok=0; break; }
     done
     if [ "$ok" -eq 1 ]; then
-      res=$(curl -s -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
+      res=$(curl -s --connect-timeout 3 --max-time 5 -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
         -d '{"flagKey":"imageSlowLoad","context":{}}') || res=""
       echo "$res" | jq -e '.variant == "off"' >/dev/null 2>&1 || ok=0
     fi
@@ -94,7 +94,7 @@ attendre_booleen() {
   local flag="$1" url res ok=0 i
   url=$(url_flagd) || { echo "Boutique injoignable" >&2; return 1; }
   for i in $(seq 1 24); do
-    res=$(curl -s -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
+    res=$(curl -s --connect-timeout 3 --max-time 5 -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
       -d "{\"flagKey\":\"$flag\",\"context\":{}}") || res=""
     if echo "$res" | jq -e '.value == true' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5
@@ -109,7 +109,7 @@ attendre_entier() {
   local variant="$1" url res ok=0 i
   url=$(url_flagd) || { echo "Boutique injoignable" >&2; return 1; }
   for i in $(seq 1 24); do
-    res=$(curl -s -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
+    res=$(curl -s --connect-timeout 3 --max-time 5 -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
       -d '{"flagKey":"imageSlowLoad","context":{}}') || res=""
     if echo "$res" | jq -e --arg v "$variant" '.variant == $v' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5

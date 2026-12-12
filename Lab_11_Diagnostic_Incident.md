@@ -511,6 +511,10 @@ productCatalogFailure (off) : Fail product catalog service on a specific product
 recommendationServiceCacheFailure (off) : Fail recommendation service cache
 ```
 
+> [!NOTE]
+>
+> La liste du ConfigMap contient aussi `adServiceFailure`, mais sa règle de ciblage ne l'active que pour une fraction des requêtes : la panne serait intermittente. Les trois flags proposés dans la suite sont ceux dont l'effet est stable.
+
 Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailure`, `recommendationServiceCacheFailure`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
 
 1. observez le symptôme sur la boutique (`http://$FQDN:8080/`) en passant une commande ou en consultant des produits ;

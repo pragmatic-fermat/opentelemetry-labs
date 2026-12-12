@@ -511,7 +511,7 @@ productCatalogFailure (off) : Fail product catalog service on a specific product
 recommendationServiceCacheFailure (off) : Fail recommendation service cache
 ```
 
-Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailure`, `adServiceFailure`, `recommendationServiceCacheFailure`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
+Choisissez l'un des flags booléens (`paymentServiceFailure`, `cartServiceFailure`, `recommendationServiceCacheFailure`), activez-le en remplaçant son `"defaultVariant": "off"` par `"on"`, attendez que `flagd` confirme l'activation avec la même boucle qu'à la partie 4 (en remplaçant `flagKey` par le nom du flag choisi), puis menez le diagnostic complet dans Grafana Cloud :
 
 1. observez le symptôme sur la boutique (`http://$FQDN:8080/`) en passant une commande ou en consultant des produits ;
 2. repérez les spans en erreur ou anormalement lents dans **Tempo** avec TraceQL (`{status=error}` ou `{duration > 1s}`) ;

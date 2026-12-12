@@ -17,21 +17,23 @@ set -euo pipefail
 CM=my-otel-demo-flagd-config
 
 # L'URL de la boutique n'est utile qu'aux fonctions d'attente : --afficher et
-# --reset doivent rester utilisables meme sans acces reseau. LAB11_FQDN permet
-# de forcer le nom d'hote si la resolution sslip.io n'est pas disponible.
+# --reset doivent rester utilisables même sans accès réseau. LAB11_FQDN permet
+# de forcer le nom d'hôte si la résolution sslip.io n'est pas disponible.
 url_flagd() {
-  local host="${LAB11_FQDN:-}"
+  local host="${LAB11_FQDN:-}" ip
   if [ -z "$host" ]; then
-    host="otel-demo.$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
+    ip=$(curl -sf --max-time 5 https://api.ipify.org) || return 1
+    host="otel-demo.$(echo "$ip" | tr '.' '-').sslip.io"
   fi
   echo "http://$host:8080/flagservice/flagd.evaluation.v1.Service"
 }
 
-FLAGS=(paymentServiceFailure cartServiceFailure adServiceFailure recommendationServiceCacheFailure)
+# adServiceFailure est écarté : son targeting.fractional (10 % on, 90 % off)
+# rend la panne intermittente sur le trafic réel de la Demo.
+FLAGS=(paymentServiceFailure cartServiceFailure recommendationServiceCacheFailure)
 SYMPTOMES=(
   "Des utilisateurs signalent que la validation d'une commande échoue au paiement."
   "Des utilisateurs signalent que le panier ne répond plus."
-  "Des utilisateurs signalent que les encarts publicitaires ont disparu des fiches produits."
   "Des utilisateurs signalent que les recommandations de produits sont absentes ou incohérentes."
 )
 VARIANTES=(5sec 10sec)
@@ -44,10 +46,41 @@ tirage() {
   echo $((16#$h % n))
 }
 
+attendre_off() {
+  local url="$1" f res ok=0 i
+  for i in $(seq 1 24); do
+    ok=1
+    for f in "${FLAGS[@]}"; do
+      res=$(curl -s -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
+        -d "{\"flagKey\":\"$f\",\"context\":{}}") || res=""
+      echo "$res" | jq -e '.value == false' >/dev/null 2>&1 || { ok=0; break; }
+    done
+    if [ "$ok" -eq 1 ]; then
+      res=$(curl -s -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
+        -d '{"flagKey":"imageSlowLoad","context":{}}') || res=""
+      echo "$res" | jq -e '.variant == "off"' >/dev/null 2>&1 || ok=0
+    fi
+    [ "$ok" -eq 1 ] && break
+    sleep 5
+  done
+  if [ "$ok" -ne 1 ]; then
+    echo "Délai dépassé : les flags ne sont pas tous à off" >&2
+    return 1
+  fi
+}
+
 reset() {
+  local url
   kubectl get cm "$CM" -o yaml \
     | sed -E 's/"defaultVariant": "(on|5sec|10sec)"/"defaultVariant": "off"/' \
     | kubectl apply -f - >/dev/null
+  # La propagation est asynchrone : attendre le retour à off avant d'activer
+  # l'incident suivant, pour ne jamais laisser deux pannes simultanées.
+  if url=$(url_flagd); then
+    attendre_off "$url" || return 1
+  else
+    echo "Propagation non vérifiée : réseau indisponible, le ConfigMap est à off." >&2
+  fi
 }
 
 activer() {
@@ -59,26 +92,32 @@ activer() {
 
 attendre_booleen() {
   local flag="$1" url res ok=0 i
-  url=$(url_flagd)
+  url=$(url_flagd) || { echo "Boutique injoignable" >&2; return 1; }
   for i in $(seq 1 24); do
     res=$(curl -s -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
-      -d "{\"flagKey\":\"$flag\",\"context\":{}}")
+      -d "{\"flagKey\":\"$flag\",\"context\":{}}") || res=""
     if echo "$res" | jq -e '.value == true' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5
   done
-  [ "$ok" -eq 1 ] || { echo "Délai dépassé : le flag n'est pas encore actif" >&2; false; }
+  if [ "$ok" -ne 1 ]; then
+    echo "Délai dépassé : le flag n'est pas encore actif" >&2
+    return 1
+  fi
 }
 
 attendre_entier() {
   local variant="$1" url res ok=0 i
-  url=$(url_flagd)
+  url=$(url_flagd) || { echo "Boutique injoignable" >&2; return 1; }
   for i in $(seq 1 24); do
     res=$(curl -s -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
-      -d '{"flagKey":"imageSlowLoad","context":{}}')
+      -d '{"flagKey":"imageSlowLoad","context":{}}') || res=""
     if echo "$res" | jq -e --arg v "$variant" '.variant == $v' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5
   done
-  [ "$ok" -eq 1 ] || { echo "Délai dépassé : la variante n'est pas encore active" >&2; false; }
+  if [ "$ok" -ne 1 ]; then
+    echo "Délai dépassé : la variante n'est pas encore active" >&2
+    return 1
+  fi
 }
 
 case "${1:-}" in

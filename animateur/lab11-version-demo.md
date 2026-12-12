@@ -77,7 +77,7 @@ Les faits établis par rejeu sur `clt-0` avec le compte Grafana Cloud, le 12 dé
 - `imageSlowLoad=10sec` donne `ResolveInt` à `value: "10000"`, et une image chargée avec `x-envoy-fault-delay-request: 10000` répond en 10,005 s contre 0,014 s sans l'en-tête.
 - Le script d'énigmes alterne entre les deux derniers, avec désactivation et attente de propagation du précédent.
 
-Les scénarios `cartServiceFailure` et `recommendationServiceCacheFailure` ont été écartés faute de rejeu concluant. Sous `3.2.0`, aucun de ces quatre scénarios n'est prouvé : il faudrait les rejouer un par un, et le premier incident de la partie 4 avec eux.
+Les scénarios `cartServiceFailure` et `recommendationServiceCacheFailure` ont été écartés faute de rejeu concluant. Sous `3.2.0`, aucun des trois scénarios retenus par le lab n'est prouvé : il faudrait les rejouer un par un, en commençant par l'incident de la partie 4.
 
 Estimation de la réécriture, hypothèse de travail et non durée mesurée : 13,5 à 21,5 heures de travail effectif (somme des fourchettes ci-dessous), soit deux à trois journées, et trois à cinq jours calendaires en comptant les téléchargements d'images, les propagations `flagd` et les revues Copilot. Répartition envisagée : 30 min pour le redimensionnement de `clt_size` et l'apply local, 1 à 2 h d'analyse technique, 2 à 3 h pour le fichier de valeurs, 1 h pour les routes et les endpoints navigateur, 1 à 2 h pour le script d'énigmes, 2 à 3 h pour le corps du lab et les notes animateur, 4 à 6 h de rejeux complets, 1 à 2 h de captures, 1 à 2 h de cycles de revue. Environ une heure d'analyse technique est déjà faite.
 

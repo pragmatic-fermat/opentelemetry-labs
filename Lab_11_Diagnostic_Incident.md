@@ -549,7 +549,7 @@ Le symptôme affiché dépend du tirage de votre `LAB_ID`. Voici un exemple :
 Symptôme : des utilisateurs signalent que la validation d'une commande échoue au paiement.
 ```
 
-<sub>21</sub> Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Relancer le script sans argument désactive l'incident en cours et active le suivant. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
+<sub>21</sub> Le symptôme change d'un groupe à l'autre, et le nom du flag n'apparaît pas dans la sortie. À vous de jouer : sans consulter le ConfigMap avant d'avoir formulé une hypothèse, partez de ce symptôme, retrouvez le service et l'opération en cause dans Grafana Cloud, relevez les preuves (requête TraceQL, `Status Message` du span fautif, logs corrélés par `trace_id`), puis remettez le flag à `"off"` et vérifiez le retour à la normale. Le `loadgenerator` à un utilisateur passe régulièrement un checkout en échec : si votre tirage porte sur le paiement, les traces en erreur arrivent dans Tempo sans que vous ayez à naviguer sur la boutique. Relancer le script sans argument désactive l'incident en cours et active le suivant. Le nom du flag n'est pas donné dans le lab : votre compte rendu s'appuie sur les données observées, pas sur la lecture de la configuration.
 
 ## 7. Un second incident
 
@@ -566,7 +566,7 @@ Symptôme : des utilisateurs signalent que les images des produits mettent plusi
 
 > [!TIP]
 >
-> Un incident sans erreur ne se repère pas par le statut des spans : comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`. Si le symptôme annonce une erreur, partez de `{.http.status_code = 500}` ou `{status=error}`.
+> Un incident sans erreur ne se repère pas par le statut des spans : comparez les durées des traces avec celles d'une requête normale, puis examinez les attributs du span le plus long et les logs qui partagent son `trace_id`. Si le symptôme annonce une erreur, partez de `{.http.status_code = 500}` ou `{status=error}`. Les traces de l'incident de la [partie 4](#4-premier-incident--panne-sur-le-catalogue-produits) restent visibles dans Tempo sur la même fenêtre de temps : partez des traces les plus récentes ou resserrez la fenêtre, pour ne pas diagnostiquer le mauvais incident.
 
 <sub>22</sub> Rédigez le compte rendu court de l'incident (symptôme, preuves, cause, correctif), remettez le flag à `"off"`, puis vérifiez le retour à la normale. Chaque relance sans argument alterne entre les deux incidents en désactivant le précédent. Aucune des deux parties ne donne le nom du flag activé : c'est le diagnostic qui le désigne.
 

@@ -15,8 +15,17 @@
 set -euo pipefail
 
 CM=my-otel-demo-flagd-config
-FQDN="otel-demo.$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
-URL="http://$FQDN:8080/flagservice/flagd.evaluation.v1.Service"
+
+# L'URL de la boutique n'est utile qu'aux fonctions d'attente : --afficher et
+# --reset doivent rester utilisables meme sans acces reseau. LAB11_FQDN permet
+# de forcer le nom d'hote si la resolution sslip.io n'est pas disponible.
+url_flagd() {
+  local host="${LAB11_FQDN:-}"
+  if [ -z "$host" ]; then
+    host="otel-demo.$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
+  fi
+  echo "http://$host:8080/flagservice/flagd.evaluation.v1.Service"
+}
 
 FLAGS=(paymentServiceFailure cartServiceFailure adServiceFailure recommendationServiceCacheFailure)
 SYMPTOMES=(
@@ -49,9 +58,10 @@ activer() {
 }
 
 attendre_booleen() {
-  local flag="$1" res ok=0 i
+  local flag="$1" url res ok=0 i
+  url=$(url_flagd)
   for i in $(seq 1 24); do
-    res=$(curl -s -X POST "$URL/ResolveBoolean" -H "Content-Type: application/json" \
+    res=$(curl -s -X POST "$url/ResolveBoolean" -H "Content-Type: application/json" \
       -d "{\"flagKey\":\"$flag\",\"context\":{}}")
     if echo "$res" | jq -e '.value == true' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5
@@ -60,9 +70,10 @@ attendre_booleen() {
 }
 
 attendre_entier() {
-  local variant="$1" res ok=0 i
+  local variant="$1" url res ok=0 i
+  url=$(url_flagd)
   for i in $(seq 1 24); do
-    res=$(curl -s -X POST "$URL/ResolveInt" -H "Content-Type: application/json" \
+    res=$(curl -s -X POST "$url/ResolveInt" -H "Content-Type: application/json" \
       -d '{"flagKey":"imageSlowLoad","context":{}}')
     if echo "$res" | jq -e --arg v "$variant" '.variant == $v' >/dev/null 2>&1; then ok=1; break; fi
     sleep 5

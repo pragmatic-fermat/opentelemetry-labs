@@ -29,10 +29,16 @@ ROUTES = ("/commande", "/sante", "/catalogue")
 
 def attributs(donnees):
     """Convertit un dictionnaire en liste d'attributs OTLP."""
-    return [
-        {"key": cle, "value": {"stringValue": str(valeur)}}
-        for cle, valeur in donnees.items()
-    ]
+    resultat = []
+    for cle, valeur in donnees.items():
+        if isinstance(valeur, bool):
+            valeur_otlp = {"boolValue": valeur}
+        elif isinstance(valeur, int):
+            valeur_otlp = {"intValue": str(valeur)}
+        else:
+            valeur_otlp = {"stringValue": str(valeur)}
+        resultat.append({"key": cle, "value": valeur_otlp})
+    return resultat
 
 
 def identifiant(octets):
@@ -79,7 +85,7 @@ def trace():
 
     racine = span(trace_id, "GET " + route, 2, depart, maintenant,
                   champs={"http.request.method": "GET", "http.route": route,
-                          "http.response.status_code": "502" if echec else "200"},
+                          "http.response.status_code": 502 if echec else 200},
                   erreur="paiement refuse" if echec else None)
     appel = span(trace_id, "POST /paiement", 3, depart + 1_000_000,
                  maintenant - 1_000_000, parent=racine,

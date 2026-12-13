@@ -208,7 +208,7 @@ Les deux **gateways** reÃ§oivent des volumes voisins, et leur somme correspond Ã
 ```bash
 for gw in gateway-1 gateway-2; do
   docker compose logs --no-log-prefix --since 30s "$gw" \
-    | grep "Trace ID" | awk '{print $4}' | sort -u > "/tmp/$gw"
+    | grep "Trace ID" | awk '{print $NF}' | sort -u > "/tmp/$gw"
   echo "$gw : $(wc -l < /tmp/$gw) traces"
 done
 echo "traces sur les deux gateways : $(comm -12 /tmp/gateway-1 /tmp/gateway-2 | wc -l)"

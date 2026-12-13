@@ -201,7 +201,7 @@ gateway-1 : 45 spans acceptés
 gateway-2 : 27 spans acceptés
 ```
 
-Les deux **gateways** reçoivent des volumes voisins, et leur somme correspond à ce que l'**agent** a accepté, aux arrondis de scrape près. Les valeurs augmentent avec le trafic et changent d'une exécution à l'autre.
+Les deux **gateways** reçoivent des volumes voisins. La somme des deux compteurs reste proche de celle de l'**agent**, sans lui être égale : les scrapes sont décalés de quelques secondes et des spans sont en transit entre l'**agent** et les **gateways** au moment des lectures. Les valeurs augmentent avec le trafic et changent d'une exécution à l'autre.
 
 <sub>8</sub> L'exporter `debug` des **gateways** est en `verbosity: detailed` : ses logs donnent le `Trace ID` de chaque span. Comparez les identifiants vus par les deux **gateways** sur une fenêtre de trente secondes :
 

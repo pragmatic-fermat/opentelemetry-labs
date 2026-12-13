@@ -196,12 +196,12 @@ curl -s http://localhost:9090/api/v1/query \
 ```
 
 ```text
-agent : 66 spans acceptés
-gateway-1 : 39 spans acceptés
-gateway-2 : 33 spans acceptés
+agent : 84 spans acceptés
+gateway-1 : 45 spans acceptés
+gateway-2 : 27 spans acceptés
 ```
 
-Les deux **gateways** reçoivent des volumes voisins, et leur somme correspond à ce que l'**agent** a accepté, aux arrondis de scrape près. Les valeurs augmentent avec le trafic et changent d'une exécution à l'autre.
+Les deux **gateways** reçoivent des volumes voisins. La somme des deux compteurs reste proche de celle de l'**agent**, sans lui être égale : les scrapes sont décalés de quelques secondes et des spans sont en transit entre l'**agent** et les **gateways** au moment des lectures. Les valeurs augmentent avec le trafic et changent d'une exécution à l'autre.
 
 <sub>8</sub> L'exporter `debug` des **gateways** est en `verbosity: detailed` : ses logs donnent le `Trace ID` de chaque span. Comparez les identifiants vus par les deux **gateways** sur une fenêtre de trente secondes :
 
@@ -215,8 +215,8 @@ echo "traces sur les deux gateways : $(comm -12 /tmp/gateway-1 /tmp/gateway-2 | 
 ```
 
 ```text
-gateway-1 : 17 traces
-gateway-2 : 13 traces
+gateway-1 : 18 traces
+gateway-2 : 12 traces
 traces sur les deux gateways : 0
 ```
 
@@ -231,7 +231,7 @@ done
 ```
 
 ```text
-trace 04c5408faae268015f60d6d21aa3724e
+trace 26ae2da1b9311f962afd4cff13b5581f
 gateway-1 : 3
 gateway-2 : 0
 ```
@@ -392,8 +392,8 @@ docker compose logs --no-log-prefix --since 15s agent | grep -m2 "Exporting fail
 ```
 
 ```text
-2026-12-13T20:32:14.040Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data. Try enabling sending_queue to survive temporary failures.	{"resource": {"service.instance.id": "46da3c42-d4c5-4d03-b0c5-a3e30ecb928c", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "load_balancing", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "endpoint": "gateway-1:4317", "error": "not retryable error: Permanent error: rpc error: code = Unauthenticated desc = no basic auth provided", "rejected_items": 3}
-2026-12-13T20:32:14.044Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data. Try enabling sending_queue to survive temporary failures.	{"resource": {"service.instance.id": "46da3c42-d4c5-4d03-b0c5-a3e30ecb928c", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "load_balancing", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "endpoint": "gateway-2:4317", "error": "not retryable error: Permanent error: rpc error: code = Unauthenticated desc = no basic auth provided", "rejected_items": 3}
+2026-12-13T21:17:57.588Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data. Try enabling sending_queue to survive temporary failures.	{"resource": {"service.instance.id": "74733d80-3435-4a73-a5df-db05e2c6d9a5", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "load_balancing", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "endpoint": "gateway-1:4317", "error": "not retryable error: Permanent error: rpc error: code = Unauthenticated desc = no basic auth provided", "rejected_items": 3}
+2026-12-13T21:17:57.589Z	error	internal/base_exporter.go:143	Exporting failed. Rejecting data. Try enabling sending_queue to survive temporary failures.	{"resource": {"service.instance.id": "74733d80-3435-4a73-a5df-db05e2c6d9a5", "service.name": "otelcol-contrib", "service.version": "0.165.0"}, "otelcol.component.id": "load_balancing", "otelcol.component.kind": "exporter", "otelcol.signal": "traces", "endpoint": "gateway-2:4317", "error": "not retryable error: Permanent error: rpc error: code = Unauthenticated desc = no basic auth provided", "rejected_items": 3}
 ```
 
 Le code `Unauthenticated` est une erreur permanente : l'exporter abandonne ces lots au lieu de les remettre en file. Rétablissez l'en-tête :
@@ -552,7 +552,7 @@ curl -s localhost:8888/metrics \
 otelcol_exporter_enqueue_failed_spans{exporter="load_balancing"} 3150
 otelcol_exporter_queue_capacity{data_type="traces",exporter="load_balancing"} 10
 otelcol_exporter_queue_size{data_type="traces",exporter="load_balancing"} 10
-otelcol_receiver_accepted_spans{receiver="otlp",transport="http"} 978
+otelcol_receiver_accepted_spans{receiver="otlp",transport="http"} 972
 otelcol_receiver_refused_spans{receiver="otlp",transport="http"} 3150
 ```
 

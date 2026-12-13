@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: agent
+    static_configs:
+      - targets: ["agent:8888"]
+        labels:
+          collector: agent
+  - job_name: gateway-1
+    static_configs:
+      - targets: ["gateway-1:8888"]
+        labels:
+          collector: gateway-1
+  - job_name: gateway-2
+    static_configs:
+      - targets: ["gateway-2:8888"]
+        labels:
+          collector: gateway-2

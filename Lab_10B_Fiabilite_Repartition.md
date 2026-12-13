@@ -26,9 +26,9 @@ Statut : objectifs et contenu de haut niveau (HLD) rédigés, détail à rédige
 
 ## Environnement
 
-<sub>1</sub> Ce lab se déroule sur une seule machine, `clt-N`, depuis son terminal web, dans `/root`, où le dépôt des labs est déjà cloné. Il est autonome : il déploie lui-même sa stack Docker Compose sur `clt-N`, avec un générateur de trafic, un **collector** en **agent**, deux **collectors** en **gateway**, Jaeger et Prometheus. Les fichiers fournis dans `config/lab10b/` donnent la définition complète de cette stack et les configurations de chaque **collector** : le lab ne réutilise pas la stack du [lab 10](Lab_10_Exploitation.md), et son cleanup remet la machine dans l'état cloud-init.
+<sub>1</sub> Ce lab se déroule sur une seule machine, `clt-N`, depuis son terminal web, dans `/root`, où le dépôt des labs est déjà cloné. Il est autonome : il déploiera lui-même sa stack Docker Compose sur `clt-N`, avec un générateur de trafic, un **collector** en **agent**, deux **collectors** en **gateway**, Jaeger et Prometheus. Le dossier `config/lab10b/` fournira, au moment de la rédaction détaillée, la définition complète de cette stack et les configurations de chaque **collector** : le lab ne réutilisera pas la stack du [lab 10](Lab_10_Exploitation.md), et son cleanup remettra la machine dans l'état cloud-init.
 
-Aucun prérequis d'un autre lab. Le [lab 10](Lab_10_Exploitation.md) en est le point de départ thématique : les métriques internes, les compteurs de file, la commande de validation et la distribution réduite y sont acquis et ne sont pas réexpliqués ici.
+Aucun service ni ressource d'un autre lab n'est supposé en place. Le [lab 10](Lab_10_Exploitation.md) est conseillé : il présente les métriques internes, les compteurs de file, la commande de validation et la distribution réduite, qui ne sont pas réexpliqués ici.
 
 <sub>2</sub> Versions utilisées dans ce lab :
 

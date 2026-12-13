@@ -16,4 +16,5 @@ Labs OpenTelemetry, du socle Collector jusqu'au diagnostic d'incident.
 | [Lab&nbsp;8](Lab_08_eBPF_OBI.md) | eBPF et OBI, instrumenter sans toucher au code | À écrire (non commandé) : instrumentation sans modifier le code avec OpenTelemetry eBPF (OBI) |
 | [Lab&nbsp;9](Lab_09_Gateway_Production.md) | **gateway** et production, échantillonnage, sécurité et fiabilité | À écrire (non commandé) : tail sampling, chiffrement mTLS, authentification et files d'attente |
 | [Lab&nbsp;10](Lab_10_Exploitation.md) | Exploitation du **collector** | Supervision du **collector**, dépannage de pipeline, export OTLP vers le backend du client, cardinalité (`span_metrics`) et tail sampling |
+| [Lab&nbsp;10B](Lab_10B_Fiabilite_Repartition.md) | Fiabilité et répartition de la chaîne de **collectors** | Répartition des traces par `traceID` avec `load_balancing`, authentification du receiver, file (queue) persistante, saturation de la file et distribution sur mesure |
 | [Lab&nbsp;11](Lab_11_Diagnostic_Incident.md) | Diagnostic d'incident sur l'OpenTelemetry Demo | OpenTelemetry Demo (feature flags) |

@@ -32,8 +32,8 @@ url_flagd() {
   echo "http://$host:8080/flagservice/flagd.evaluation.v1.Service"
 }
 
-SYMPTOME_PAIEMENT="Des utilisateurs signalent que la validation d'une commande échoue au paiement."
-SYMPTOME_IMAGES="Des utilisateurs signalent que les images des produits mettent plusieurs secondes à apparaître."
+SYMPTOME_PAIEMENT="des utilisateurs signalent que la validation d'une commande échoue au paiement."
+SYMPTOME_IMAGES="des utilisateurs signalent que les images des produits mettent plusieurs secondes à apparaître."
 
 # Premier tirage reproductible : empreinte du LAB_ID, réduite modulo 2.
 premier_tirage() {

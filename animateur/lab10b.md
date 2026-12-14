@@ -28,7 +28,7 @@ Total indicatif : environ 2 h 30. La partie 5 comprend l'attente de compilation 
 
 ## Rejeu du 13 décembre 2026 (clt-0)
 
-Rejeu complet sur le groupe 0 reconstruit manuellement avec `doctl` (sans TFC), répété trois fois : une fois pendant la rédaction, une fois depuis un état machine nettoyé, et une fois après la fusion de la PR n° 127, cette dernière enchaînée après le rejeu complet du lab 10 (35 blocs, tous au code 0). Les cinq parties ont été exécutées dans l'ordre sur `clt-N`, avec les configurations et les commandes de l'énoncé.
+Rejeu complet sur le groupe 0 reconstruit manuellement avec `doctl` (sans TFC), répété trois fois : une fois pendant la rédaction, une fois depuis un état machine nettoyé, et une fois après la fusion de la PR n° 127, cette dernière enchaînée après le rejeu complet du lab 10A (35 blocs, tous au code 0). Les cinq parties ont été exécutées dans l'ordre sur `clt-N`, avec les configurations et les commandes de l'énoncé.
 
 Corrections apportées pendant le rejeu :
 

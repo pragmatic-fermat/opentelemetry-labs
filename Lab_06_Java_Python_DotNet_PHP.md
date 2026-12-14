@@ -84,7 +84,7 @@ flowchart LR
 
 - Introduit : l'auto-instrumentation de quatre runtimes par quatre mécanismes différents (option de démarrage Java, point d'entrée Python, variables d'environnement .NET, extension PHP), la configuration par variables `OTEL_*` seule, et la comparaison des spans et des attributs produits par chaque **agent** sur une même requête.
 - Suppose vu : rien, le lab est autonome et crée ses propres backends. La lecture d'une trace aide, et le [lab 1](Lab_01_Socle.md) la fournit.
-- Laisse aux suivants : l'écriture de spans manuels et le contexte métier ([lab 7](Lab_07_Instrumentation_Manuelle.md)), la collecte et l'exploitation des logs ([lab 3](Lab_03_Kubernetes.md), [lab 7](Lab_07_Instrumentation_Manuelle.md)), l'audit des conventions et la corrélation des signaux ([lab 10](Lab_10_Exploitation.md)), le diagnostic ([lab 11](Lab_11_Diagnostic_Incident.md)).
+- Laisse aux suivants : l'écriture de spans manuels et le contexte métier ([lab 7](Lab_07_Instrumentation_Manuelle.md)), la collecte et l'exploitation des logs ([lab 3](Lab_03_Kubernetes.md), [lab 7](Lab_07_Instrumentation_Manuelle.md)), l'audit des conventions et la corrélation des signaux ([lab 10A](Lab_10A_Exploitation.md)), le diagnostic ([lab 11](Lab_11_Diagnostic_Incident.md)).
 
 ## 1. Applications de départ et backends
 

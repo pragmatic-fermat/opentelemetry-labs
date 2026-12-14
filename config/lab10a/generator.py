@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trafic de démonstration du lab 10.
+"""Trafic de démonstration du lab 10A.
 
 Envoie au collector, en OTLP/HTTP JSON et sans dépendance externe :
 

@@ -24,9 +24,9 @@
 
 ## Environnement
 
-<sub>1</sub> Ce lab se déroule sur une seule machine, `clt-N`, depuis son terminal web, dans `/root`, où le dépôt des labs est déjà cloné. Il déploie lui-même sa stack Docker Compose sur `clt-N`, avec un générateur de trafic, un **collector** en **agent**, deux **collectors** en **gateway**, Jaeger et Prometheus. Les fichiers fournis dans `config/lab10b/` donnent la définition complète de cette stack et les configurations de chaque **collector** : le lab ne réutilise pas la stack du [lab 10](Lab_10_Exploitation.md), et son cleanup remet la machine dans l'état cloud-init.
+<sub>1</sub> Ce lab se déroule sur une seule machine, `clt-N`, depuis son terminal web, dans `/root`, où le dépôt des labs est déjà cloné. Il déploie lui-même sa stack Docker Compose sur `clt-N`, avec un générateur de trafic, un **collector** en **agent**, deux **collectors** en **gateway**, Jaeger et Prometheus. Les fichiers fournis dans `config/lab10b/` donnent la définition complète de cette stack et les configurations de chaque **collector** : le lab ne réutilise pas la stack du [lab 10A](Lab_10A_Exploitation.md), et son cleanup remet la machine dans l'état cloud-init.
 
-Aucun service ni ressource d'un autre lab n'est supposé en place. Le [lab 10](Lab_10_Exploitation.md) est conseillé : il présente les métriques internes, les compteurs de file, la commande de validation et la distribution réduite, qui ne sont pas réexpliqués ici.
+Aucun service ni ressource d'un autre lab n'est supposé en place. Le [lab 10A](Lab_10A_Exploitation.md) est conseillé : il présente les métriques internes, les compteurs de file, la commande de validation et la distribution réduite, qui ne sont pas réexpliqués ici.
 
 <sub>2</sub> Versions utilisées dans ce lab :
 
@@ -240,7 +240,7 @@ gateway-2 : 0
 
 > [!TIP]
 >
-> Ce regroupement est la condition du `decision_wait` du tail sampling vu au [lab 10](Lab_10_Exploitation.md) : une **gateway** ne peut décider du sort d'une trace que si elle en a reçu tous les spans. Sans répartition par trace, les spans se dispersent et chaque décision porte sur une vue partielle.
+> Ce regroupement est la condition du `decision_wait` du tail sampling vu au [lab 10A](Lab_10A_Exploitation.md) : une **gateway** ne peut décider du sort d'une trace que si elle en a reçu tous les spans. Sans répartition par trace, les spans se dispersent et chaque décision porte sur une vue partielle.
 
 ## 2. Authentifier le receiver de la **gateway**
 
@@ -403,7 +403,7 @@ sed -i "/        headers:/a\          authorization: \"Basic bGFiOmxhYjEwYi10b2t
 ./reload.sh
 ```
 
-<sub>13</sub> Cette authentification protège un receiver entre **collectors** internes. Elle diffère de l'authentification d'un exporter vers un backend externe, configurée au [lab 10](Lab_10_Exploitation.md).
+<sub>13</sub> Cette authentification protège un receiver entre **collectors** internes. Elle diffère de l'authentification d'un exporter vers un backend externe, configurée au [lab 10A](Lab_10A_Exploitation.md).
 
 ## 3. Rendre la file persistante
 
@@ -519,7 +519,7 @@ echo "file après reprise : ${q:-métrique absente}"
 file après reprise : 0
 ```
 
-<sub>16</sub> Les traces qui attendaient arrivent dans Jaeger avec leurs horodatages d'origine. Au [lab 10](Lab_10_Exploitation.md), la file en mémoire se remplissait puis se vidait sans que le **collector** redémarre ; ici, c'est le redémarrage qui distingue les deux comportements.
+<sub>16</sub> Les traces qui attendaient arrivent dans Jaeger avec leurs horodatages d'origine. Au [lab 10A](Lab_10A_Exploitation.md), la file en mémoire se remplissait puis se vidait sans que le **collector** redémarre ; ici, c'est le redémarrage qui distingue les deux comportements.
 
 > [!NOTE]
 >
@@ -527,7 +527,7 @@ file après reprise : 0
 
 ## 4. Provoquer la saturation et dimensionner
 
-La partie 3 du [lab 10](Lab_10_Exploitation.md) laisse volontairement la saturation de côté : avec la file par défaut, il faut plusieurs minutes d'arrêt pour la voir. Réduisez la capacité, ralentissez les nouvelles tentatives et augmentez le débit du générateur pour la provoquer en moins d'une minute.
+La partie 3 du [lab 10A](Lab_10A_Exploitation.md) laisse volontairement la saturation de côté : avec la file par défaut, il faut plusieurs minutes d'arrêt pour la voir. Réduisez la capacité, ralentissez les nouvelles tentatives et augmentez le débit du générateur pour la provoquer en moins d'une minute.
 
 <sub>17</sub> Ajoutez `retry_on_failure` à l'exporter `load_balancing`, réduisez sa file à dix lots et montez `RATE` à trente traces par seconde :
 
@@ -588,7 +588,7 @@ otelcol_receiver_refused_spans{receiver="otlp",transport="http"} 0
 
 ## 5. Reconstruire la distribution pour la configuration réelle
 
-La partie 8 du [lab 10](Lab_10_Exploitation.md) compile une distribution de dix composants, incapable d'exécuter la configuration des parties suivantes. Le manifeste fourni `builder-config.yaml` reprend ce socle et ajoute les composants qu'exige le parc de ce lab : connecteur `span_metrics`, processors `tail_sampling`, `filter` et `transform`, exporter `load_balancing`, extensions `basicauth` et `file_storage`.
+La partie 8 du [lab 10A](Lab_10A_Exploitation.md) compile une distribution de dix composants, incapable d'exécuter la configuration des parties suivantes. Le manifeste fourni `builder-config.yaml` reprend ce socle et ajoute les composants qu'exige le parc de ce lab : connecteur `span_metrics`, processors `tail_sampling`, `filter` et `transform`, exporter `load_balancing`, extensions `basicauth` et `file_storage`.
 
 ```bash
 cat builder-config.yaml
@@ -665,11 +665,11 @@ echo "code retour : $?"
 code retour : 0
 ```
 
-La distribution réduite exécute la configuration réelle du parc, pour une taille intermédiaire entre le binaire minimal de 37 Mo du [lab 10](Lab_10_Exploitation.md) et celui de `otelcol-contrib`.
+La distribution réduite exécute la configuration réelle du parc, pour une taille intermédiaire entre le binaire minimal de 37 Mo du [lab 10A](Lab_10A_Exploitation.md) et celui de `otelcol-contrib`.
 
 > [!NOTE]
 >
-> Une distribution réduite doit suivre l'évolution de la configuration du parc : le premier composant absent fait échouer la commande de validation avec un message `unknown type`, comme au [lab 10](Lab_10_Exploitation.md).
+> Une distribution réduite doit suivre l'évolution de la configuration du parc : le premier composant absent fait échouer la commande de validation avec un message `unknown type`, comme au [lab 10A](Lab_10A_Exploitation.md).
 
 ## Cleanup
 

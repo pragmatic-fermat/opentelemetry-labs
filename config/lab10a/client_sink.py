@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Backend OTLP/HTTP simulé pour la partie 4 du lab 10AA.
+"""Backend OTLP/HTTP simulé pour la partie 4 du lab 10A.
 
 Reçoit des traces OTLP/HTTP JSON sur le port 4318 (en HTTPS si TLS_CERT et
 TLS_KEY sont définis), exige l'en-tête Authorization défini par REQUIRED_AUTH,

@@ -1,4 +1,4 @@
-# Collector du lab 10, configuration de depart des parties 1 a 3.
+# Collector du lab 10A, configuration de depart des parties 1 a 3.
 #
 # Trois pipelines partagent le receiver otlp :
 # - traces  : vers Jaeger

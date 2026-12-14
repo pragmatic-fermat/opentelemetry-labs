@@ -1,6 +1,6 @@
-name: lab10
+name: lab10a
 
-# Stack du lab 10, sur clt-N : le collector à superviser, un générateur de
+# Stack du lab 10A, sur clt-N : le collector à superviser, un générateur de
 # trafic, les backends (Jaeger, Prometheus, Grafana) et un backend client simulé
 # (HTTPS + jeton Bearer) pour la partie 4.
 services:

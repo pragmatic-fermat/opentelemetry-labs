@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Génère les certificats de test du lab 10 (partie 4) : une autorité de
+# Génère les certificats de test du lab 10A (partie 4) : une autorité de
 # certification et un certificat serveur pour client-sink, dans le
 # sous-dossier certs/.
 set -euo pipefail

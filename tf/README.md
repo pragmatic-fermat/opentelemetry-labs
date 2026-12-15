@@ -7,8 +7,9 @@ Ce dossier décrit les machines des labs sur DigitalOcean. Il est prévu pour ê
 Pour chaque numéro N de 0 à `group_count - 1` (le numéro 0 est celui de l'animateur) :
 
 - un droplet `clt-N` (machine cliente : Docker et Compose, Ansible, net-tools, kubectl, helm, kind) et un droplet `srv-N` (machine serveur : Docker et Compose, jq, net-tools, sans les outils Kubernetes), initialisés par les fichiers `cloud-init-clt.yaml` et `cloud-init-srv.yaml` ;
-- un VPC `vpc-N` (plage `10.20.N.0/24`, découpée depuis `vpc_base_range`) dans lequel sont placés les deux droplets du groupe : les machines d'un même groupe se voient sur le réseau privé, les groupes restent cloisonnés entre eux ;
-- deux enregistrements DNS `clt-N` et `srv-N` dans la zone `domain_name` ;
+- sauf lorsque `only-clt` vaut `true` : dans ce cas seuls les droplets `clt-N` sont créés, sans aucun droplet `srv-N` (et sans les enregistrements DNS `srv-N` correspondants) ;
+- un VPC `vpc-N` (plage `10.20.N.0/24`, découpée depuis `vpc_base_range`) dans lequel sont placés les droplets du groupe : les machines d'un même groupe se voient sur le réseau privé, les groupes restent cloisonnés entre eux ;
+- deux enregistrements DNS `clt-N` et `srv-N` dans la zone `domain_name` (seul `clt-N` avec `only-clt = true`) ;
 - un tag commun (`tag_name`) et un projet DigitalOcean `training` qui regroupe les droplets (les VPC ne sont pas assignables à un projet, ils restent en dehors).
 
 Chaque machine expose un terminal web (ttyd derrière Caddy) sur `https://clt-N.<domaine>` et `https://srv-N.<domaine>`, protégé par le mot de passe `webshell_password` (compte `stagiaire` dans la basic auth). Le terminal ouvre des sessions directement en root (machines éphémères), le dépôt des labs est cloné dans `/root/opentelemetry-labs` en HTTPS anonyme. Le cluster Kubernetes est un cluster KinD sur `clt-N` (4 vCPU, 8 Go de RAM et 2 Go de swap) ; `srv-N` dispose de 2 vCPU, 2 Go de RAM et 2 Go de swap.
@@ -27,6 +28,9 @@ Créez un workspace relié à ce dépôt (workflow par gestion de versions) et i
 | `domain_name` | Terraform | Zone DNS DigitalOcean qui reçoit les enregistrements |
 | `tag_name` | Terraform | Nom du tag appliqué aux droplets |
 | `group_count` | Terraform | Nombre d'environnements, animateur compris |
+| `only-clt` | Terraform (booléen) | Si `true`, crée uniquement les machines clientes `clt-N`, sans les serveurs `srv-N` ni leurs enregistrements DNS. Convient aux journées qui ne déploient que des labs tenant sur `clt-N` (labs 10A, 10B et 11) |
+
+La variable `only-clt` s'applique à tous les groupes du workspace : un même déploiement crée soit `clt-N` et `srv-N` pour chaque groupe (`false`, valeur par défaut), soit uniquement `clt-N` pour chaque groupe (`true`). Pour passer d'un mode à l'autre, changez la valeur dans le workspace puis appliquez : les serveurs `srv-N` et leurs enregistrements DNS sont alors créés ou détruits, les `clt-N` restent en place.
 
 Les autres variables (`region_name`, `clt_size`, `srv_size`, `droplet_image`, `ssh_keys`, `vpc_base_range`) ont leur valeur dans `common.auto.tfvars`, que TFC charge automatiquement. Aucun secret ne doit être écrit dans ce dossier : le jeton et le mot de passe se saisissent uniquement dans les variables du workspace.
 

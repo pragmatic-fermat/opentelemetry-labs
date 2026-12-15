@@ -36,6 +36,16 @@ variable "group_count" {
   type = number
 }
 
+# Groupe sans serveur : seuls les droplets clt-N (et leurs enregistrements DNS,
+# leur VPC et le tag) sont crees, sans aucun droplet srv-N ni enregistrement
+# DNS srv-N. Utile pour les journees qui ne deploient que des labs sur clt-N
+# (labs 10A, 10B et 11). Variable saisie dans le workspace Terraform Cloud.
+variable "only-clt" {
+  type        = bool
+  default     = false
+  description = "Si vrai, ne cree que les machines clientes clt-N, sans les serveurs srv-N"
+}
+
 # Plage IP dont chaque groupe tire son /24 (10.x.N.0/24 pour le groupe N).
 variable "vpc_base_range" {
   type = string
@@ -77,9 +87,10 @@ resource "digitalocean_droplet" "clt" {
   })
 }
 
-# Machine srv-N : serveur cible des labs (minimal, sans Docker).
+# Machine srv-N : serveur cible des labs (minimal, sans Docker). Aucune
+# machine serveur n'est creee lorsque only-clt vaut true.
 resource "digitalocean_droplet" "srv" {
-  count      = var.group_count
+  count      = var.only-clt ? 0 : var.group_count
   image      = var.droplet_image
   name       = "srv-${count.index}"
   region     = var.region_name
@@ -112,7 +123,7 @@ resource "digitalocean_record" "clt_dns" {
 resource "digitalocean_record" "srv_dns" {
   provider   = digitalocean.dns
   depends_on = [digitalocean_record.clt_dns]
-  count      = var.group_count
+  count      = var.only-clt ? 0 : var.group_count
   domain     = var.domain_name
   type       = "A"
   name       = "srv-${count.index}"
@@ -138,5 +149,5 @@ output "clt_hosts" {
 }
 
 output "srv_hosts" {
-  value = [for i in range(var.group_count) : "srv-${i}.${var.domain_name}"]
+  value = var.only-clt ? [] : [for i in range(var.group_count) : "srv-${i}.${var.domain_name}"]
 }

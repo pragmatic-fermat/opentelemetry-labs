@@ -96,7 +96,7 @@ def ressource(service):
         "attributes": attributs({
             "service.name": service,
             "service.version": "1.0.0",
-            "deployment.environment.name": "lab10",
+            "deployment.environment.name": "lab10a",
         })
     }
 
@@ -179,11 +179,11 @@ def envoyer(chemin, charge):
 def envoyer_signaux(spans, logs):
     envoyer("/v1/traces", {"resourceSpans": [
         {"resource": ressource(service),
-         "scopeSpans": [{"scope": {"name": "generateur-lab10"}, "spans": elements}]}
+         "scopeSpans": [{"scope": {"name": "generateur-lab10a"}, "spans": elements}]}
         for service, elements in spans.items() if elements]})
     envoyer("/v1/logs", {"resourceLogs": [
         {"resource": ressource(service),
-         "scopeLogs": [{"scope": {"name": "generateur-lab10"}, "logRecords": entrees}]}
+         "scopeLogs": [{"scope": {"name": "generateur-lab10a"}, "logRecords": entrees}]}
         for service, entrees in logs.items() if entrees]})
 
 
@@ -198,7 +198,7 @@ def envoyer_metrique():
     ]
     envoyer("/v1/metrics", {"resourceMetrics": [
         {"resource": ressource("boutique"),
-         "scopeMetrics": [{"scope": {"name": "generateur-lab10"}, "metrics": [
+         "scopeMetrics": [{"scope": {"name": "generateur-lab10a"}, "metrics": [
              {"name": "commandes.total", "unit": "{commande}",
               "description": "Commandes enregistrées",
               "sum": {"aggregationTemporality": 2, "isMonotonic": True,

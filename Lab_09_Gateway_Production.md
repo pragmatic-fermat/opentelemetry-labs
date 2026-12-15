@@ -26,11 +26,11 @@
 
 ## Environnement
 
-Ce lab se déroule sur deux machines : `clt-N`, la machine cliente qui héberge un cluster Kubernetes local créé avec KinD (un nœud control-plane et trois workers), et `srv-N`, la machine serveur qui héberge le backend Jaeger.
+<sub>1</sub> Ce lab se déroule sur deux machines : `clt-N`, la machine cliente qui héberge un cluster Kubernetes local créé avec KinD (un nœud control-plane et trois workers), et `srv-N`, la machine serveur qui héberge le backend Jaeger.
 
 Vous travaillez depuis le terminal web de `clt-N`, dans `/root`, et le dépôt des labs y est déjà cloné dans `/root/opentelemetry-labs`. Les commandes destinées à `srv-N` passent par SSH depuis `clt-N` : la clé de `root` y donne accès sans mot de passe.
 
-Le [lab 3](Lab_03_Kubernetes.md) est recommandé : il présente les modes **agent** et **gateway** du chart Helm, l'enrichissement `k8s_attributes` et le cluster KinD, qui ne sont pas réexpliqués ici. Le lab recrée lui-même le cluster et le Jaeger dont il a besoin.
+<sub>2</sub> Le [lab 3](Lab_03_Kubernetes.md) est recommandé : il présente les modes **agent** et **gateway** du chart Helm, l'enrichissement `k8s_attributes` et le cluster KinD, qui ne sont pas réexpliqués ici. Le lab recrée lui-même le cluster et le Jaeger dont il a besoin.
 
 ### Architecture et répartition des rôles
 
@@ -41,7 +41,7 @@ Le lab part d'une chaîne complète et la fait évoluer tout au long des parties
 - la **gateway** (Deployment) applique les traitements globaux : tail sampling, authentification, export vers le backend ;
 - Jaeger, sur `srv-N`, stocke et présente les traces.
 
-Le schéma suivant montre cette topologie telle qu'elle sera en place à la fin de la partie 1 :
+<sub>3</sub> Le schéma suivant montre cette topologie telle qu'elle sera en place à la fin de la partie 1 :
 
 ```mermaid
 ---
@@ -103,7 +103,7 @@ Versions utilisées dans ce lab :
 
 ### Mise en place
 
-Installez le backend sur `srv-N`. Jaeger reçoit les traces de la **gateway** en OTLP/HTTP sur TCP/4318 et sert son interface sur TCP/16686 :
+<sub>4</sub> Installez le backend sur `srv-N`. Jaeger reçoit les traces de la **gateway** en OTLP/HTTP sur TCP/4318 et sert son interface sur TCP/16686 :
 
 ```bash
 ssh root@$SRV_HOST 'mkdir -p ~/lab09 && cp /root/opentelemetry-labs/config/lab09/compose.yaml ~/lab09/ && cd ~/lab09 && docker compose up -d'
@@ -119,7 +119,7 @@ ssh root@$SRV_HOST 'cd ~/lab09 && docker compose ps --format "{{.Service}} {{.St
 jaeger running
 ```
 
-Préparez le répertoire de travail sur `clt-N`, puis recréez le cluster :
+<sub>5</sub> Préparez le répertoire de travail sur `clt-N`, puis recréez le cluster :
 
 ```bash
 mkdir -p ~/lab09
@@ -135,7 +135,7 @@ helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm
 helm repo update
 ```
 
-Chargez les fonctions d'aide du lab, dans chaque nouveau terminal :
+<sub>6</sub> Chargez les fonctions d'aide du lab, dans chaque nouveau terminal :
 
 ```bash
 source ~/lab09/helpers.sh
@@ -145,7 +145,7 @@ La fonction `jaeger` interroge l'API de Jaeger sur `srv-N` : `jaeger '/api/v3/se
 
 ## 1. Topologie **agent** et **gateway** de départ
 
-La **gateway** reçoit les traces des agents et les exporte vers Jaeger. Créez son fichier de valeurs : un Deployment d'une réplique, un exporter OTLP/HTTP vers `srv-N`, et un pipeline `traces` avec les processors `memory_limiter` puis `batch`.
+<sub>7</sub> La **gateway** reçoit les traces des agents et les exporte vers Jaeger. Créez son fichier de valeurs : un Deployment d'une réplique, un exporter OTLP/HTTP vers `srv-N`, et un pipeline `traces` avec les processors `memory_limiter` puis `batch`.
 
 Le délimiteur `EOF` n'est pas entre guillemets, volontairement : le shell remplace `$SRV_HOST` par le nom de votre machine serveur pendant la création du fichier.
 
@@ -176,7 +176,7 @@ config:
 EOF
 ```
 
-Installez la **gateway** :
+<sub>8</sub> Installez la **gateway** :
 
 ```bash
 helm upgrade --install otel-gateway open-telemetry/opentelemetry-collector \
@@ -218,7 +218,7 @@ config:
 EOF
 ```
 
-Installez l'**agent** :
+<sub>9</sub> Installez l'**agent** :
 
 ```bash
 helm upgrade --install otel-agent open-telemetry/opentelemetry-collector \
@@ -247,7 +247,7 @@ flowchart LR
   class JAEGER backend
 ```
 
-Testez la chaîne avec `telemetrygen`, depuis un pod temporaire qui passe par l'**agent** :
+<sub>10</sub> Testez la chaîne avec `telemetrygen`, depuis un pod temporaire qui passe par l'**agent** :
 
 ```bash
 kubectl -n observability run tg-agent --restart=Never --rm -i \
@@ -266,7 +266,7 @@ jaeger '/api/v3/services'
 {"data":["k8s-agent"],"total":0,"limit":0,"offset":0,"errors":null}
 ```
 
-Le générateur du lab simule une application : des sondes de santé (40 % des traces, rapides) et des commandes, dont 6 % échouent avec une erreur de paiement et 6 % sont lentes (plus d'une seconde). Il envoie environ cinq traces par seconde, en OTLP/HTTP, vers l'**agent**.
+<sub>11</sub> Le générateur du lab simule une application : des sondes de santé (40 % des traces, rapides) et des commandes, dont 6 % échouent avec une erreur de paiement et 6 % sont lentes (plus d'une seconde). Il envoie environ cinq traces par seconde, en OTLP/HTTP, vers l'**agent**.
 
 Déployez-le dans le cluster : d'abord un espace de noms `boutique` et un ConfigMap qui porte le script :
 
@@ -275,7 +275,7 @@ kubectl create namespace boutique
 kubectl -n boutique create configmap gen-traces --from-file=generator.py
 ```
 
-Puis le Deployment qui l'exécute :
+<sub>12</sub> Puis le Deployment qui l'exécute :
 
 ```bash
 cat > gen-deployment.yaml <<'EOF'
@@ -330,7 +330,7 @@ jaeger '/api/v3/services'
 {"data":["boutique","k8s-agent","paiement"],"total":0,"limit":0,"offset":0,"errors":null}
 ```
 
-Le schéma suivant montre la répartition du trafic simulé : cinq traces par seconde, dont la répartition alimente les politiques de la partie 2.
+<sub>13</sub> Le schéma suivant montre la répartition du trafic simulé : cinq traces par seconde, dont la répartition alimente les politiques de la partie 2.
 
 ```mermaid
 ---
@@ -363,7 +363,7 @@ jaeger '/api/traces?service=boutique&lookback=1m&limit=1000' | jq '.data | lengt
 300
 ```
 
-Environ 300 traces par minute, soit les cinq traces par seconde du générateur, sans perte.
+<sub>14</sub> Environ 300 traces par minute, soit les cinq traces par seconde du générateur, sans perte.
 
 L'échantillonnage en tête décide au premier span, avant d'avoir vu la trace complète. Ajoutez-le sur l'**agent** : un `probabilistic_sampler` qui garde 10 % des traces, décidé par le hachage de l'identifiant de trace :
 
@@ -384,7 +384,7 @@ helm upgrade otel-agent open-telemetry/opentelemetry-collector \
   --version 0.179.1 -n observability -f agent-values.yaml -f agent-head.yaml --wait
 ```
 
-Attendez deux minutes, puis comptez de nouveau :
+<sub>15</sub> Attendez deux minutes, puis comptez de nouveau :
 
 ```bash
 jaeger '/api/traces?service=boutique&lookback=1m&limit=1000' | jq '.data | length'
@@ -405,7 +405,7 @@ jaeger '/api/traces?service=boutique&lookback=1h&limit=1000' \
 2
 ```
 
-Le schéma suivant montre ce qui se passe : la décision tombe avant que la trace soit complète, et une trace en erreur a neuf chances sur dix de disparaître avant d'avoir été lue.
+<sub>16</sub> Le schéma suivant montre ce qui se passe : la décision tombe avant que la trace soit complète, et une trace en erreur a neuf chances sur dix de disparaître avant d'avoir été lue.
 
 ```mermaid
 ---
@@ -434,7 +434,7 @@ helm upgrade otel-agent open-telemetry/opentelemetry-collector \
   --version 0.179.1 -n observability -f agent-values.yaml --wait
 ```
 
-Le tail sampling se place sur la **gateway**, la seule qui voit les traces complètes. Créez un fichier de valeurs qui ajoute le processor `tail_sampling` avec trois politiques : garder les traces en erreur, garder les traces dont la durée dépasse une seconde, et garder 10 % du reste. Le processor attend `decision_wait` que la trace soit complète avant de décider :
+<sub>17</sub> Le tail sampling se place sur la **gateway**, la seule qui voit les traces complètes. Créez un fichier de valeurs qui ajoute le processor `tail_sampling` avec trois politiques : garder les traces en erreur, garder les traces dont la durée dépasse une seconde, et garder 10 % du reste. Le processor attend `decision_wait` que la trace soit complète avant de décider :
 
 ```bash
 cat > gateway-tail.yaml <<'EOF'
@@ -486,7 +486,7 @@ jaeger '/api/traces?service=boutique&lookback=1h&limit=1000' \
 18
 ```
 
-Le résultat est ce qu'on attend : environ 60 traces par minute au lieu de 300, dont les 18 en erreur, toutes gardées, plus les traces lentes et environ 10 % du reste. La trace en erreur n'est plus une victime statistique : elle est gardée parce qu'elle est en erreur.
+<sub>18</sub> Le résultat est ce qu'on attend : environ 60 traces par minute au lieu de 300, dont les 18 en erreur, toutes gardées, plus les traces lentes et environ 10 % du reste. La trace en erreur n'est plus une victime statistique : elle est gardée parce qu'elle est en erreur.
 
 Le schéma suivant montre la décision en queue, pour trois traces différentes :
 
@@ -521,7 +521,7 @@ flowchart LR
 
 ## 3. TLS et mTLS entre **agent** et **gateway**
 
-Le lien entre l'**agent** et la **gateway** traverse le réseau du cluster en clair depuis le début du lab. La partie 3 le chiffre avec TLS, puis l'authentifie mutuellement avec mTLS : la **gateway** présente un certificat serveur que l'**agent** vérifie, et l'**agent** présente un certificat client que la **gateway** vérifie.
+<sub>19</sub> Le lien entre l'**agent** et la **gateway** traverse le réseau du cluster en clair depuis le début du lab. La partie 3 le chiffre avec TLS, puis l'authentifie mutuellement avec mTLS : la **gateway** présente un certificat serveur que l'**agent** vérifie, et l'**agent** présente un certificat client que la **gateway** vérifie.
 
 Générez les certificats de test : une autorité de certification, un certificat serveur dont le nom couvre le Service Kubernetes de la **gateway**, et un certificat client pour l'**agent** :
 
@@ -529,7 +529,7 @@ Générez les certificats de test : une autorité de certification, un certifica
 ./gen-certs.sh
 ```
 
-Distribuez les certificats par des secrets Kubernetes. La **gateway** reçoit son certificat serveur (secret de type `tls`) et la clé publique de l'autorité qui vérifiera les clients. L'**agent** reçoit la clé publique de l'autorité, son certificat client et sa clé privée :
+<sub>20</sub> Distribuez les certificats par des secrets Kubernetes. La **gateway** reçoit son certificat serveur (secret de type `tls`) et la clé publique de l'autorité qui vérifiera les clients. L'**agent** reçoit la clé publique de l'autorité, son certificat client et sa clé privée :
 
 ```bash
 kubectl -n observability create secret tls otel-gateway-tls \
@@ -575,7 +575,7 @@ helm upgrade otel-gateway open-telemetry/opentelemetry-collector \
   -f gateway-values.yaml -f gateway-tail.yaml -f gateway-tls.yaml --wait
 ```
 
-Mettez à jour l'**agent** : l'exporter présente son certificat client, vérifie le certificat serveur de la **gateway** contre l'autorité du lab, et envoie le nom de serveur attendu :
+<sub>21</sub> Mettez à jour l'**agent** : l'exporter présente son certificat client, vérifie le certificat serveur de la **gateway** contre l'autorité du lab, et envoie le nom de serveur attendu :
 
 ```bash
 cat > agent-tls.yaml <<EOF
@@ -608,7 +608,7 @@ La chaîne continue de fonctionner : les traces arrivent toujours dans Jaeger. V
 jaeger '/api/traces?service=boutique&lookback=1m&limit=1000' | jq '.data | length'
 ```
 
-Le schéma suivant montre la poignée de main entre l'**agent** et la **gateway**, et ce que chaque secret contient :
+<sub>22</sub> Le schéma suivant montre la poignée de main entre l'**agent** et la **gateway**, et ce que chaque secret contient :
 
 ```mermaid
 ---
@@ -653,7 +653,7 @@ helm upgrade otel-agent open-telemetry/opentelemetry-collector \
   --set-string 'config.exporters.otlp_grpc\/gateway.tls.insecure=true' --wait
 ```
 
-Repassez ensuite sur la configuration mTLS complète, celle de la partie 3, qui reste la configuration de référence pour la suite du lab :
+<sub>23</sub> Repassez ensuite sur la configuration mTLS complète, celle de la partie 3, qui reste la configuration de référence pour la suite du lab :
 
 ```bash
 helm upgrade otel-agent open-telemetry/opentelemetry-collector \
@@ -665,7 +665,7 @@ helm upgrade otel-agent open-telemetry/opentelemetry-collector \
 
 Le mTLS authentifie les machines. L'authentification applicative, elle, porte sur l'identité que le client déclare dans ses en-têtes : deux agents de deux équipes peuvent partager le même certificat, mais déclarer des identités différentes. La partie 4 ajoute sur le receiver de la **gateway** une exigence d'en-tête `Authorization` avec un jeton partagé.
 
-Mettez à jour la **gateway** : l'extension `headers_auth` exige l'en-tête `Authorization: Bearer lab09` sur le receiver gRPC, et les extensions par défaut du chart restent déclarées :
+<sub>24</sub> Mettez à jour la **gateway** : l'extension `headers_auth` exige l'en-tête `Authorization: Bearer lab09` sur le receiver gRPC, et les extensions par défaut du chart restent déclarées :
 
 ```bash
 cat > gateway-auth.yaml <<EOF
@@ -719,7 +719,7 @@ kubectl -n observability logs -l app.kubernetes.io/instance=otel-agent --tail=20
 2026-11-29T10:42:17.123Z  error  exporterhelper/queue_batch_sender.go:43  Failed to export batch  {"resource": {"service.instance.id": "..."}, "otelcol.component.id": "otlp_grpc/gateway", "error": "failed to export spans: server responded with an unauthenticated status: rpc error: code = Unauthenticated desc = failed to authenticate"}
 ```
 
-Le schéma suivant montre le rejet : la session TLS est établie, mais l'identité déclarée manque.
+<sub>25</sub> Le schéma suivant montre le rejet : la session TLS est établie, mais l'identité déclarée manque.
 
 ```mermaid
 ---
@@ -752,7 +752,7 @@ helm upgrade otel-agent open-telemetry/opentelemetry-collector \
   --set-string 'config.exporters.otlp_grpc\/gateway.headers.Authorization=Bearer lab09' --wait
 ```
 
-Vérifiez que les traces repartent :
+<sub>26</sub> Vérifiez que les traces repartent :
 
 ```bash
 jaeger '/api/traces?service=boutique&lookback=1m&limit=1000' | jq '.data | length'
@@ -762,7 +762,7 @@ jaeger '/api/traces?service=boutique&lookback=1m&limit=1000' | jq '.data | lengt
 
 La partie 5 fait tomber le backend Jaeger et observe la **gateway**. L'exporter OTLP/HTTP dispose d'une file d'attente et de nouvelles tentatives (retry) : quand le backend ne répond pas, les lots s'accumulent dans la file au lieu d'être perdus, et repartent quand il revient.
 
-Rendez ces deux mécanismes explicites dans un fichier de valeurs : une file de 300 lots, quatre consommateurs, et des nouvelles tentatives sans limite de durée :
+<sub>27</sub> Rendez ces deux mécanismes explicites dans un fichier de valeurs : une file de 300 lots, quatre consommateurs, et des nouvelles tentatives sans limite de durée :
 
 ```bash
 cat > gateway-queue.yaml <<EOF
@@ -791,7 +791,7 @@ ssh root@$SRV_HOST 'cd ~/lab09 && docker compose stop jaeger'
 kubectl -n observability port-forward deploy/otel-gateway 8888:8888
 ```
 
-Dans un second terminal, relisez la taille de la file toutes les trente secondes :
+<sub>28</sub> Dans un second terminal, relisez la taille de la file toutes les trente secondes :
 
 ```bash
 curl -s localhost:8888/metrics | grep -E "^otelcol_exporter_queue_(size|capacity)"
@@ -817,7 +817,7 @@ otelcol_exporter_queue_capacity 300
 otelcol_exporter_queue_size 0
 ```
 
-Les traces qui ont attendu dans la file sont dans Jaeger, avec leurs horodatages d'origine : cherchez dans Jaeger des traces dont le premier span est antérieur à l'arrêt de Jaeger. Le schéma suivant résume le cycle complet :
+<sub>29</sub> Les traces qui ont attendu dans la file sont dans Jaeger, avec leurs horodatages d'origine : cherchez dans Jaeger des traces dont le premier span est antérieur à l'arrêt de Jaeger. Le schéma suivant résume le cycle complet :
 
 ```mermaid
 ---
@@ -858,7 +858,7 @@ sleep 60
 ssh root@$SRV_HOST 'cd ~/lab09 && docker compose start jaeger'
 ```
 
-Les traces produites pendant la minute d'arrêt n'ont pas été stockées. La métrique interne des échecs d'envoi le confirme :
+<sub>30</sub> Les traces produites pendant la minute d'arrêt n'ont pas été stockées. La métrique interne des échecs d'envoi le confirme :
 
 ```bash
 curl -s localhost:8888/metrics | grep -E "^otelcol_exporter_send_failed_spans"
@@ -878,7 +878,7 @@ helm upgrade otel-gateway open-telemetry/opentelemetry-collector \
 
 ## 6. Limites du tail sampling et répartition sur plusieurs répliques
 
-Passez la **gateway** à deux répliques :
+<sub>31</sub> Passez la **gateway** à deux répliques :
 
 ```bash
 helm upgrade otel-gateway open-telemetry/opentelemetry-collector \
@@ -889,7 +889,7 @@ helm upgrade otel-gateway open-telemetry/opentelemetry-collector \
 
 Le Service Kubernetes de la **gateway** répartit les connexions entre les répliques, connexion par connexion. Une trace dont les spans arrivent en plusieurs lots peut donc être découpée : la réplique A voit les spans de `boutique`, la réplique B voit le span de `paiement`. Chaque réplique décide sur ce qu'elle voit, et une décision peut être fausse.
 
-Pour le voir, réduisez la politique probabiliste à 0 % : seules les traces en erreur et les traces lentes doivent être gardées. Toute trace stockée sans être en erreur ni lente est donc le fragment d'une trace coupée en deux :
+<sub>32</sub> Pour le voir, réduisez la politique probabiliste à 0 % : seules les traces en erreur et les traces lentes doivent être gardées. Toute trace stockée sans être en erreur ni lente est donc le fragment d'une trace coupée en deux :
 
 ```bash
 sed -i 's/sampling_percentage: 10/sampling_percentage: 0/' gateway-tail.yaml
@@ -910,7 +910,7 @@ jaeger '/api/traces?service=paiement&lookback=1h&limit=1000' \
 4
 ```
 
-Ces traces-là sont des fragments : le span de `paiement` a déclenché la politique d'erreur sur la réplique B, pendant que la réplique A, qui ne voyait que des spans rapides et réussis, a rejeté sa moitié. Ouvrez une de ces traces dans l'interface de Jaeger sur `http://srv-N:16686` : elle montre un span de paiement sans parent, coupé de sa trace.
+<sub>33</sub> Ces traces-là sont des fragments : le span de `paiement` a déclenché la politique d'erreur sur la réplique B, pendant que la réplique A, qui ne voyait que des spans rapides et réussis, a rejeté sa moitié. Ouvrez une de ces traces dans l'interface de Jaeger sur `http://srv-N:16686` : elle montre un span de paiement sans parent, coupé de sa trace.
 
 Le schéma suivant montre le découpage : la même trace répartie sur deux répliques, deux décisions contradictoires, et le fragment qui finit dans Jaeger.
 
@@ -939,7 +939,7 @@ flowchart LR
   class D2,VOID,JAEGER ko
 ```
 
-Revenez à une réplique et à la politique probabiliste à 10 % :
+<sub>34</sub> Revenez à une réplique et à la politique probabiliste à 10 % :
 
 ```bash
 sed -i 's/sampling_percentage: 0/sampling_percentage: 10/' gateway-tail.yaml
@@ -953,7 +953,7 @@ Deux remèdes existent quand le tail sampling est indispensable : faire choisir 
 
 ## Cleanup
 
-Supprimez la chaîne et le cluster :
+<sub>35</sub> Supprimez la chaîne et le cluster :
 
 ```bash
 helm uninstall otel-agent otel-gateway -n observability
@@ -969,7 +969,7 @@ ssh root@$SRV_HOST 'cd ~/lab09 && docker compose down -v && rm compose.yaml'
 
 ## Extra
 
-L'Extra met en place l'exporter `loadbalancing` sur l'**agent** : il choisit la réplique de la **gateway** en fonction de l'identifiant de trace, de sorte que tous les spans d'une trace atterrissent sur la même réplique, quel que soit le nombre de lots. Recréez d'abord la chaîne de la partie 6, avec deux répliques et le tail sampling à 10 %.
+<sub>36</sub> L'Extra met en place l'exporter `loadbalancing` sur l'**agent** : il choisit la réplique de la **gateway** en fonction de l'identifiant de trace, de sorte que tous les spans d'une trace atterrissent sur la même réplique, quel que soit le nombre de lots. Recréez d'abord la chaîne de la partie 6, avec deux répliques et le tail sampling à 10 %.
 
 Le resolver `k8s` de l'exporter `loadbalancing` a besoin d'un Service sans IP (headless) qui expose les pods de la **gateway** directement. Créez-le :
 
@@ -992,7 +992,7 @@ EOF
 kubectl -n observability apply -f gw-headless.yaml
 ```
 
-Passez l'**agent** à l'exporter `loadbalancing`. Il interroge le Service headless pour découvrir les pods de la **gateway**, et route chaque trace par le hachage de son identifiant :
+<sub>37</sub> Passez l'**agent** à l'exporter `loadbalancing`. Il interroge le Service headless pour découvrir les pods de la **gateway**, et route chaque trace par le hachage de son identifiant :
 
 ```bash
 cat > agent-lb.yaml <<EOF
@@ -1053,7 +1053,7 @@ flowchart LR
   class JAEGER backend
 ```
 
-Attendez cinq minutes, puis cherchez de nouveau les fragments dans Jaeger : il n'y en a plus. Chaque trace est stockée complète, ou rejetée complète :
+<sub>38</sub> Attendez cinq minutes, puis cherchez de nouveau les fragments dans Jaeger : il n'y en a plus. Chaque trace est stockée complète, ou rejetée complète :
 
 ```bash
 jaeger '/api/traces?service=paiement&lookback=1h&limit=1000' \

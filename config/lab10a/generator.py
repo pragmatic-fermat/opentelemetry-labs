@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trafic de démonstration du lab 10.
+"""Trafic de démonstration du lab 10A.
 
 Envoie au collector, en OTLP/HTTP JSON et sans dépendance externe :
 
@@ -9,9 +9,10 @@ Envoie au collector, en OTLP/HTTP JSON et sans dépendance externe :
 
 Le bruit est volontaire : sondes nombreuses, identifiant de client propre à
 chaque commande (user.id), adresse électronique en clair (user.email), attribut
-volontairement hors convention (app_tier), quelques commandes en échec et
-quelques commandes lentes. Il sert à exercer les processors du collector et à
-donner des valeurs à ses métriques internes.
+volontairement hors convention (app_tier), segment client recopié du baggage
+(customer.tier), quelques commandes en échec et quelques commandes lentes. Il
+sert à exercer les processors du collector et à donner des valeurs à ses
+métriques internes.
 
 Variables d'environnement :
 
@@ -36,6 +37,7 @@ PART_LENTE = 0.06
 SERVICES = ("boutique", "paiement")
 PRENOMS = ("alice", "bruno", "camille", "david", "elise", "farid", "gia", "hugo")
 NIVEAUX = {"DEBUG": 5, "INFO": 9, "ERROR": 17}
+SEGMENTS = ("gold", "silver", "bronze")
 
 compteurs = {"ok": 0, "error": 0}
 debut = time.time_ns()
@@ -94,7 +96,7 @@ def ressource(service):
         "attributes": attributs({
             "service.name": service,
             "service.version": "1.0.0",
-            "deployment.environment.name": "lab10",
+            "deployment.environment.name": "lab10a",
         })
     }
 
@@ -121,6 +123,7 @@ def trace_commande(spans, logs):
     client = random.randint(100000, 999999)
     prenom = random.choice(PRENOMS)
     commande = random.randint(10000, 99999)
+    segment = random.choice(SEGMENTS)
     statut = 502 if echec else 200
 
     racine = span(trace_id, "POST /commande", 2, depart, maintenant,
@@ -128,7 +131,8 @@ def trace_commande(spans, logs):
                           "http.response.status_code": statut,
                           "user.id": "u-%d" % client,
                           "user.email": "%s.%d@example.com" % (prenom, client),
-                          "app_tier": "standard"},
+                          "app_tier": "standard",
+                          "customer.tier": segment},
                   erreur="paiement refusé" if echec else None)
     lecture = span(trace_id, "SELECT commandes", 3, depart + 1_000_000,
                    depart + 9_000_000, parent=racine,
@@ -175,11 +179,11 @@ def envoyer(chemin, charge):
 def envoyer_signaux(spans, logs):
     envoyer("/v1/traces", {"resourceSpans": [
         {"resource": ressource(service),
-         "scopeSpans": [{"scope": {"name": "generateur-lab10"}, "spans": elements}]}
+         "scopeSpans": [{"scope": {"name": "generateur-lab10a"}, "spans": elements}]}
         for service, elements in spans.items() if elements]})
     envoyer("/v1/logs", {"resourceLogs": [
         {"resource": ressource(service),
-         "scopeLogs": [{"scope": {"name": "generateur-lab10"}, "logRecords": entrees}]}
+         "scopeLogs": [{"scope": {"name": "generateur-lab10a"}, "logRecords": entrees}]}
         for service, entrees in logs.items() if entrees]})
 
 
@@ -194,7 +198,7 @@ def envoyer_metrique():
     ]
     envoyer("/v1/metrics", {"resourceMetrics": [
         {"resource": ressource("boutique"),
-         "scopeMetrics": [{"scope": {"name": "generateur-lab10"}, "metrics": [
+         "scopeMetrics": [{"scope": {"name": "generateur-lab10a"}, "metrics": [
              {"name": "commandes.total", "unit": "{commande}",
               "description": "Commandes enregistrées",
               "sum": {"aggregationTemporality": 2, "isMonotonic": True,

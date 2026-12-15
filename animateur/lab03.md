@@ -36,6 +36,34 @@ Résultats conformes au texte :
 - ressource `OpenTelemetryCollector` prête, un Deployment et trois Services créés ;
 - cleanup : releases, espaces de noms et cluster supprimés, `docker compose down -v` sur `srv-0`, ports 8080, 4318, 9428 et 16686 libres sur les deux machines.
 
+## Rejeu du 5 décembre 2026
+
+Le lab a été rejoué intégralement sur `clt-0` et `srv-0`, reconstruites le matin même par Terraform Cloud (groupe 0 d'un apply à 7 groupes). Parcours complet : cluster KinD, Gateway API v1.7.0 et Traefik, deux applications, backends Compose, gateway, agent, Fluent Bit, requêtes LogsQL, operator, auto-instrumentation, les deux exercices `Extra`, puis cleanup. Toutes les sorties attendues ont été obtenues, y compris `crd=10`, 5 traces `k8s-gateway`, les attributs `k8s.*` sur `k8s-agent` et leur absence sur `k8s-gateway`, les 4 lignes de `stats` à 10, les deux namespaces dans les traces, `lab3` après l'extra 1 et la ressource `OpenTelemetryCollector` prête.
+
+Cinq corrections ont été apportées à la suite de ce rejeu :
+
+- **Affichage des schémas Mermaid** : deux frontmatters YAML contenaient un titre avec un deux-points non protégé (`title: Modèle d'architecture OpenTelemetry : Agent to Gateway` et `title: Architecture du lab 3 : ...`). GitHub renvoyait « Unable to render rich display, bad indentation of a mapping entry (1:44) ». Les titres sont maintenant entre guillemets, ce qui les rend valides pour le parseur YAML de Mermaid.
+- **Libellés du schéma de la partie 3** : trois nœuds (`AG`, `GW`, `FB`) avaient des libellés entre crochets contenant des parenthèses sans guillemets, par exemple `AG[otel-agent<br/>(DaemonSet)]`. Mermaid interprétait la parenthèse comme une forme de nœud et refusait le schéma (« Parse error on line 12 ... got 'PS' »). Les libellés sont maintenant entre guillemets. Les huit diagrammes du lab ont été validés avec `js-yaml` pour le frontmatter et rendus en SVG avec `mermaid-cli` 11.4.2.
+- **Épinglage du chart Traefik** : `helm install traefik` n'avait pas de `--version` et installait la dernière version disponible (43.1.0, image v3.8.0), alors que le tableau annonçait 42.4.1 / 3.7.19. La commande porte désormais `--version 42.4.1`. Le rejeu avec cette version donne bien l'image `v3.7.19`, quatre pods Traefik dont un sur le control-plane, une `Gateway` programmée et les deux applications qui répondent.
+- **Tableau des versions** : la ligne de l'image du collector disait « 0.163.2 (version du chart) », ce qui laissait croire que 0.163.2 était la version du chart alors que celui-ci est en 0.179.1. Elle précise désormais « image par défaut du chart ».
+- **Extra 1** : `rollout status` ne suivait que `frontend` alors que les deux déploiements étaient redémarrés, et la sortie annoncée était une seule ligne. Pendant la suppression de l'ancien pod, la commande `jsonpath` en affiche deux : le texte attend désormais les deux déploiements et un encart explique la double ligne.
+
+Points d'attention relevés sans modification du lab :
+
+- Les labs 10 et 11 ont exactement le même défaut de frontmatter Mermaid (trois titres dans le lab 10, deux dans le lab 11). Ils n'ont pas été modifiés ici, la consigne limite la branche aux fichiers du lab 3 ; le point est signalé dans la pull request.
+
+## Rejeu du 8 décembre 2026
+
+Rejeu intégral sur `clt-0` et `srv-0` (parties 1 à 5, Extra-1 et Extra-2, puis Cleanup). Toutes les commandes et sorties attendues sont conformes (`crd=10`, 4 pods Traefik, 5 traces `k8s-gateway`, attributs `k8s.*` sur `k8s-agent`, 4 lignes de `stats` à 10 dans VictoriaLogs, deux namespaces dans les traces, `deployment.environment.name=lab3`, ressource `OpenTelemetryCollector` `otelcol-cr` et ses trois Services, puis suppression du cluster et de la stack Compose sur `srv-0`).
+
+Simplifications et corrections appliquées à la suite de ce rejeu :
+
+- **Remplacement de `kubectl get endpoints` par `kubectl get endpointslice`** (partie 5) : sur Kubernetes 1.37, `kubectl get endpoints` affiche un avertissement de dépréciation (`v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice`). La commande utilise désormais `kubectl get endpointslice` avec le sélecteur `-l kubernetes.io/service-name=operator-opentelemetry-operator-webhook` et un `jsonpath` sur `conditions.ready` : une adresse peut figurer dans un EndpointSlice sans que le endpoint soit prêt, et la colonne `ENDPOINTS` seule ne permet pas de le distinguer.
+- **Temporisations `sleep 5` et retrait du bloc de dépannage `jq: error`** (parties 2, 3, 4 et 5) : l'ajout de `sleep 5` avant les requêtes `jaeger` et `vlogs` laisse au processor `batch` le temps d'exporter le premier lot et rend caduc le bloc de dépannage de 24 lignes en partie 2 ainsi que la fausse « mauvaise commande » `vlogs` en partie 4.
+- **Conformité des encarts et titres `Extra-N`** : remplacement de `> [!IMPORTANT]` (contenant un bloc de code) par `> [!TIP]` sans bloc de code, du paragraphe en gras `**Rappel**` par `> [!NOTE]`, et renommage des sous-parties `Extra` en `Extra-1` et `Extra-2` avec leurs liens dans `# Contenu`.
+- **Retrait des répétitions** : suppression des trois rappels redondants de la distinction `Gateway` Kubernetes / **gateway** OpenTelemetry (déjà posée dans `Environnement`), des digressions hors sujet sur `apiVersion: kind.x-k8s.io/v1alpha4`, sur l'historique d'Ingress NGINX et sur le préfixe KinD, ainsi que des répétitions de fin de parties 4 et 5.
+- **Répertoire de travail** : la section « Comprendre `INGRESS_HOST` » précise désormais de se placer dans `~/lab03` avant `source helpers.sh`, et le bloc de commandes commence par `cd ~/lab03`. Le fichier emploie un chemin relatif, alors qu'un nouvel onglet de terminal s'ouvre dans `/root`. Les deux autres rappels du lab conservent le chemin absolu `source ~/lab03/helpers.sh`.
+
 ## Points d'attention
 
 - Gateway API : le mot « gateway » désigne deux choses dans le lab. Le lab distingue explicitement la `Gateway` de Kubernetes (trafic web) de la gateway OpenTelemetry (télémétrie). Cette distinction est une remarque de revue, à ne pas perdre.

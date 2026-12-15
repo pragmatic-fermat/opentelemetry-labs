@@ -54,3 +54,31 @@ Second rejeu complet sur une machine reconstruite par cloud-init, sans cluster K
 - **Cleanup** : `docker rm -f otelcol` puis `docker compose down -v`, plus aucun conteneur du lab.
 
 Constats de ce rejeu, corrigés dans l'énoncé : l'avertissement `asdf` en `v0.16.7`, la note de la partie 2 qui affirmait que RabbitMQ n'était pas instrumenté, l'attribution erronée des attributs `http.*` aux spans Express, l'emploi de `GET /health` à la partie 3 alors que la trace décrite contient des spans PostgreSQL, et la mention d'un `~/lab05` réutilisé au lab 7, qui ne le référence pas.
+
+## Rejeu du 5 décembre 2026 (clt-0)
+
+Troisième rejeu complet, sur `clt-0` reconstruite le matin même par Terraform Cloud. Parcours intégral : asdf v0.15.0 et Node.js 22.23.5, clone des trois dépôts aux commits épinglés, stack Compose, initialisation des deux bases, les deux services natifs, auto-instrumentation de messenger et notifier, ressource enrichie, Nginx avec module OTel, span event `request.body` et masquage par le **collector** sur 4319, puis cleanup.
+
+Résultats conformes au texte : conversation et message d'index 1 créés, les deux services écoutent sur 4000 et 5000, `amqplib` 0.10.9, le service `messenger` puis `notifier` apparaissent dans Jaeger, la trace `9d98e44d57b55431` porte les deux services, les spans Express et PostgreSQL sont présents (`middleware - query`, `router - /conversations`, `pg.query:SELECT messenger_dev`, `publish <default>`), `lab.id=0` est dans la ressource, la trace `010b094c43158f3d` porte `messenger-lb`, `messenger` et `notifier`, et les deux événements `request.body` coexistent (un en clair, un avec `[numero masque]`). Cleanup : plus aucun conteneur, tous les ports libres.
+
+Corrections apportées à la suite de ce rejeu :
+
+- **Formulation sur le module Nginx** : l'énoncé disait que l'image `nginx:1.30.7-otel` « embarque directement le module », ce qui laissait croire qu'il était actif sans la ligne `RUN sed -i "1i load_module ..."`. L'image fournit le fichier `.so` mais ne le charge pas. Le texte le précise et rappelle que charger le module ne suffit pas : `otel_trace on` et `otel_trace_context propagate` sont nécessaires pour créer le span et propager le contexte. Un encart distingue les deux contextes : `load_module` dans le contexte principal avant le bloc `http`, les directives `otel_*` dans le bloc `http` via l'inclusion de `/etc/nginx/conf.d/`. L'encart explique aussi ce qui se passe sans la directive (`unknown directive "otel_exporter"`).
+- **Clarification du span event** : `span.addEvent("request.body", ...)` crée un événement de span, dont `http.request.body` est un attribut de l'événement, pas du span. Un encart le dit et relie ce point au `context: spanevent` du processor de masquage, ainsi qu'à l'absence de pipeline `logs` dans ce lab (contrairement au lab 3).
+
+Vérifications complémentaires faites pendant le rejeu, sans modification de l'énoncé :
+
+- L'image `nginx:1.30.7-otel` contient bien `/etc/nginx/modules/ngx_otel_module.so` (lien vers `/usr/lib/nginx/modules`) et son `nginx.conf` d'origine ne contient aucun `load_module`. `nginx -t` échoue sans la directive sur `unknown directive "otel_exporter"`, réussit avec la directive en ligne 1, et échoue si on la place dans le bloc `http` (`not allowed here`) ou en fin de fichier (`specified too late`).
+- `fuser` est bien installé (`psmisc`) : la commande `fuser -k 4000/tcp` de la partie 6 fonctionne.
+- Le service `jaeger` apparaît aussi dans `/api/v3/services`, comme au lab 3 : Jaeger 2.x s'auto-instrumente. Les énoncés parlent de services qui « apparaissent » ou que la liste « contient », sans affirmer qu'ils sont seuls.
+- Le diagramme Mermaid unique du lab a un frontmatter valide et rend correctement (`js-yaml` et `mermaid-cli` 11.4.2).
+
+## Rejeu du 8 décembre 2026 (clt-0)
+
+Quatrième rejeu complet sur `clt-0` (parties 1 à 6 et Cleanup). Toutes les commandes et sorties attendues sont conformes : conversation et message d'index 1 en partie 1, service `messenger` en partie 2, ressource enrichie en partie 3, trace commune `f9f3088b52ce2250` entre `messenger` et `notifier` en partie 4, trace complète `1ff787b44d291731` incluant `messenger-lb`, `messenger` et `notifier` en partie 5, et les deux événements `request.body` (`0612345678` puis `[numero masque]`) en partie 6, puis Cleanup complet.
+
+Simplifications et corrections appliquées à la suite de ce rejeu :
+
+- **Commande `curl` en partie 2 et temporisations `sleep 6` / `sleep 8`** (parties 2, 4, 5 et 6) : la partie 2 fournit désormais directement la commande `curl` d'envoi de message ; les parties 4 et 5 incluent un `sleep 6` avant l'interrogation de l'API v3 de Jaeger (délai de 5 s du `BatchSpanProcessor`), et la partie 6 un `sleep 8` (cumul du `BatchSpanProcessor` de 5 s et du processor `batch` de 2 s du **collector**).
+- **Schéma Mermaid de la partie 1** : retrait des balises HTML `<i>` et ajout de la palette de couleurs (`classDef`) cohérente avec les autres labs.
+- **Retrait des répétitions et encarts redondants** : suppression des deux encarts en partie 1 qui répétaient la version minimale de Node.js (déjà dans `Environnement`) et l'ordre de résolution de `.tool-versions` (déjà expliqué juste avant `asdf local`), des deux encarts de dépannage inter-labs sur le port 8080/4317, de l'encart de fin de partie 1 qui répétait le rôle de Nginx, de l'encart de la partie 2 qui anticipait l'explication `amqplib` de la partie 4, des deux encarts de la partie 3 (`GET /health` vestigial et `LAB_ID`), de l'encart doublon sur `otel_trace_context propagate` en fin de partie 5, et fusion de la remise à `4318` dans le bloc du Cleanup.

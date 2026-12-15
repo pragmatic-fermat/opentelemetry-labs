@@ -48,7 +48,7 @@ Chaque deploiement cree une nouvelle sauvegarde horodatee.
 
 <sub>3</sub> **Liens de navigation**
 
-- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#3-conserver-les-versions-précédentes-de-la-configuration)
+- [Retour au lab 4](../Lab_04_Ansible_Jinja2.md#extra-3--conserver-les-versions-précédentes-de-la-configuration)
 - [Solution precedente (Extra 2)](sol-4-2.md)
 - [Solution suivante (Extra 4)](sol-4-4.md)
 - [Retour au repertoire solutions](../solutions/)

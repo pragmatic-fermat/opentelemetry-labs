@@ -7,6 +7,7 @@ set -euo pipefail
 sku="${1:?Usage : ./order.sh <sku> [quantité] [client]}"
 qty="${2:-1}"
 customer="${3:-anonymous}"
-curl -s -w ' [%{http_code}]\n' -H 'content-type: application/json' \
+resp="$(curl -s -w ' [%{http_code}]' -H 'content-type: application/json' \
   -d "{\"sku\":\"$sku\",\"qty\":$qty,\"customer\":\"$customer\"}" \
-  http://localhost:8080/orders
+  http://localhost:8080/orders)"
+printf '%s\n' "${resp//$'\n'/}"

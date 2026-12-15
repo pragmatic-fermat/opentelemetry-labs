@@ -1,0 +1,73 @@
+name: lab10b
+
+# Stack autonome du lab 10B sur clt-N : generateur, agent, deux gateways,
+# Jaeger et Prometheus. Les metriques internes des trois collectors sont
+# publiees sur 127.0.0.1 (8888 pour l'agent, 8889 et 8890 pour les gateways).
+services:
+  agent:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    # L'extension file_storage ecrit dans le volume de la file : le collector
+    # doit pouvoir creer ses fichiers dans le repertoire monte (root:root).
+    user: "0:0"
+    volumes:
+      - ./agent:/etc/otelcol:ro
+      - agent-queue:/var/lib/otelcol/queue
+    ports:
+      - "127.0.0.1:8888:8888"
+    depends_on:
+      - gateway-1
+      - gateway-2
+    restart: unless-stopped
+
+  gateway-1:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./gateway:/etc/otelcol:ro
+    ports:
+      - "127.0.0.1:8889:8888"
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  gateway-2:
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./gateway:/etc/otelcol:ro
+    ports:
+      - "127.0.0.1:8890:8888"
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  generator:
+    image: python:3.12.10-alpine
+    command: ["python", "-u", "/generator.py"]
+    volumes:
+      - ./generator.py:/generator.py:ro
+    environment:
+      OTLP_ENDPOINT: "http://agent:4318"
+      RATE: "2"
+    depends_on:
+      - agent
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+
+volumes:
+  agent-queue:

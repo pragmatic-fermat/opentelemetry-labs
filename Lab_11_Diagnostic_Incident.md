@@ -167,14 +167,14 @@ mkdir -p ~/lab11
 cd ~/lab11
 INGRESS_HOST="$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
 FQDN="otel-demo.${INGRESS_HOST}"
-```bash
+``
 
 Puis
 
 ```bash
 GRAFANA_CLOUD_OTLP_ENDPOINT="https://otlp-gateway-prod-eu-west-2.grafana.net/otlp"   # <- valeur lue dans Grafana Cloud
 GRAFANA_CLOUD_BASIC_AUTH_HEADER="Basic MTIzNDU2NzpnbGNf..."                         # <- jeton Basic (espace en tête)
-```bash
+```
 
 Et enfin
  

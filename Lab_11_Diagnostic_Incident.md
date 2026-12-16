@@ -167,7 +167,7 @@ mkdir -p ~/lab11
 cd ~/lab11
 INGRESS_HOST="$(curl -s https://api.ipify.org | tr '.' '-').sslip.io"
 FQDN="otel-demo.${INGRESS_HOST}"
-``
+```
 
 Puis
 
